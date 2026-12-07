@@ -70,8 +70,12 @@ class InstallTest extends IntegrationTestCase
 		$this->db->setQuery("SELECT s.version_id FROM #__extensions e ".
 			"LEFT JOIN #__schemas s ON s.extension_id = e.extension_id ".
 			"WHERE e.type='plugin' AND e.folder='system' AND e.element='bfstop'");
-		$manifest = simplexml_load_file(BFSTOP_PLUGIN_ROOT.'/bfstop.xml');
-		$this->assertSame((string) $manifest->version, $this->db->loadResult());
+		// Joomla records the version of the newest update file, not the
+		// manifest's: 2.0.0.sql gives "2.0.0" for 2.0.0-rc1 as for 2.0.0
+		$versions = array_map(function ($file) { return basename($file, '.sql'); },
+			glob(BFSTOP_PLUGIN_ROOT.'/sql/updates/*.sql'));
+		usort($versions, 'version_compare');
+		$this->assertSame(end($versions), $this->db->loadResult());
 	}
 
 	/**
