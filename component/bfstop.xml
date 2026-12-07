@@ -9,7 +9,7 @@
 	<license>GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html</license>
 	<authorEmail>bfstop@bfroehler.info</authorEmail>
 	<authorUrl>https://github.com/codeling</authorUrl>
-	<version>2.0.0</version>
+	<version>2.0.0-rc1</version>
 	<namespace path="src">Codeling\Component\Bfstop</namespace>
 	<scriptfile>installscript.php</scriptfile>
 	<files folder="site">

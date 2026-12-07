@@ -1,4 +1,52 @@
 2.0.0 (unreleased)
+  BEFORE YOU UPGRADE FROM 1.x:
+  - Requires Joomla 5.4 or 6 and PHP 8.2 or later; the installer refuses
+    older versions. Sites on Joomla 4 stay with 1.5.2, sites on Joomla
+    5.0-5.3 have to update Joomla first
+  - Back up the site and its database first. The update converts BFStop's
+    tables to utf8mb4 and builds statistics from all stored failed logins,
+    which 1.x never purged by default: on a large site, delete old failed
+    logins first (Components - Brute Force Stop - Failed Logins)
+  - Behind a reverse proxy, load balancer or CDN, the proxy settings have
+    to be set up: 1.x took the client address from X-Forwarded-For and
+    similar headers on its own, 2.0 only reads a header from a configured,
+    trusted proxy. Without that, every visitor looks like the proxy, and
+    one attacker gets everybody blocked, the administrators included. The
+    update disables the plugin where it sees a proxy (through the browser,
+    or "Behind Load Balancer" on the command line); run the setup
+    assistant (Components - Brute Force Stop - Setup Assistant), or
+    "php cli/joomla.php bfstop:setup". "bfstop:unblock <address>" lifts a
+    block from the command line
+  - The settings moved to Components - Brute Force Stop - Settings. The
+    settings and the log need the core.admin permission of the component,
+    and so do changes to the allow list: managers may lose access
+  - Settings which were never saved (common: enabling the plugin doesn't
+    save them) get the defaults of 2.0: block after 10 failed logins (1.x:
+    15) within 7 days (1.x: 1 day), block permanently after 3 earlier
+    blocks (1.x: never), answer blocked requests with 403 (1.x: 200),
+    delete failed logins after 4 weeks (1.x: never)
+  - On by default: the throttle for attacks on one account and the risk
+    score (known address, common usernames, missing User-Agent), which
+    lower or raise the number of failed logins allowed
+  - The response delays are gone ("Delay", "Adaptive Delay"); the update
+    says so where they were on. Use the web server's or a proxy's rate
+    limiting instead
+  - "User Block Message": the old "enabled" now means "only if the user has
+    logged in from that address before". Unblock links need $live_site in
+    configuration.php, and links sent before the update stop working
+  - Usernames which aren't accounts are stored as a hash
+  - The daily maintenance is a task of Joomla's Task Scheduler ("Brute
+    Force Stop maintenance"), installed and enabled by the package
+  - .htaccess blocking: the block section now only denies, expired blocks
+    are taken out of the file, and at most 2000 lines are kept; lines added
+    by hand outside the section are left alone
+  - Block and allow list entries added outside the component (by SQL) have
+    to be in the canonical form (lower case, compressed, a network as its
+    network address)
+  - Language overrides of the settings' strings need redoing: the settings
+    are the component's now (COM_BFSTOP_...)
+
+  CHANGES:
   - Requires PHP 8.2 (was 8.1), the oldest version CI runs the tests on
   - Setup assistant (Components - Brute Force Stop - Setup Assistant), for
     a new installation and for the update from 1.5: an overview of what the
@@ -433,7 +481,7 @@
     removed again (they used to stay in the file for ever)
   - Migrate to Joomla 5/6: PSR-4 namespaced classes (Codeling\Plugin\System\Bfstop),
     service provider, SubscriberInterface event handling
-  - Drop Joomla 3/4 compatibility (requires Joomla 5.4 or 6 and PHP 8.1); the
+  - Drop Joomla 3/4 compatibility (requires Joomla 5.4 or 6 and PHP 8.2); the
     installer refuses older Joomla and PHP versions, and replacing a newer
     version of BFStop with an older one
   - Requires Joomla 5.4 (the oldest Joomla version still supported), not

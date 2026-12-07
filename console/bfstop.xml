@@ -8,7 +8,7 @@
 	<license>GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html</license>
 	<authorEmail>bfstop@bfroehler.info</authorEmail>
 	<authorUrl>https://github.com/codeling/bfstop</authorUrl>
-	<version>2.0.0</version>
+	<version>2.0.0-rc1</version>
 	<namespace path="src">Codeling\Plugin\Console\Bfstop</namespace>
 	<scriptfile>script.php</scriptfile>
 	<files>
