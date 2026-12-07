@@ -729,7 +729,12 @@
   - Internal: the Joomla! APIs deprecated in 4.3-5.3 and removed in Joomla! 7
     are no longer used (Factory::getDbo/getConfig/getSession/getLanguage/
     getDocument/getMailer, $_db, Table::getInstance, View::get(),
-    addStyleSheet(), getCfg()); a test fails if one comes back
+    addStyleSheet(), getCfg()); a test fails if one comes back. Nor is
+    Joomla\CMS\Http\HttpFactory, deprecated in Joomla! 6.0: the .htaccess
+    check and the setup assistant's download of Cloudflare's ranges use the
+    framework's Joomla\Http\HttpFactory, with Joomla's user agent as before
+  - The package manifest names the author's email address and site, as the
+    manifests of the extensions in it do (JED Checker notes their absence)
   - Translations: the strings added since 0.9 are now translated into all
     languages (the language check reports no missing keys any more);
     Portuguese (Brazil and Portugal) is complete and is installed with the

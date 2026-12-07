@@ -11,6 +11,7 @@ namespace Codeling\Component\Bfstop\Administrator\Model;
 defined('_JEXEC') or die;
 
 use Codeling\Component\Bfstop\Administrator\Helper\ActionLogHelper;
+use Codeling\Component\Bfstop\Administrator\Helper\HttpHelper;
 use Codeling\Component\Bfstop\Administrator\Helper\IpValidateHelper;
 use Codeling\Component\Bfstop\Administrator\Helper\LogHelper;
 use Codeling\Component\Bfstop\Administrator\Helper\UnblockHelper;
@@ -28,7 +29,6 @@ use Codeling\Library\Bfstop\Settings;
 use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Http\HttpFactory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Factory\MVCFactory;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
@@ -778,7 +778,7 @@ class SetupModel extends BaseDatabaseModel
 		$ranges = array();
 		try
 		{
-			$http = HttpFactory::getHttp(self::cloudflareHttpOptions());
+			$http = HttpHelper::client(self::cloudflareHttpOptions());
 			foreach ($urls as $url)
 			{
 				$response = $http->get($url, array(), 10);

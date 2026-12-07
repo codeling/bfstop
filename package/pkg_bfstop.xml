@@ -2,6 +2,8 @@
 <extension type="package" method="upgrade">
 	<name>Brute Force Stop Package</name>
 	<author>Bernhard Froehler</author>
+	<authorEmail>bfstop@bfroehler.info</authorEmail>
+	<authorUrl>https://github.com/codeling/bfstop</authorUrl>
 	<creationDate>May 2013</creationDate>
 	<copyright>Copyright (C) by Bernhard Froehler</copyright>
 	<license>GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html</license>
