@@ -11,7 +11,6 @@ namespace Codeling\Component\Bfstop\Administrator\Helper;
 defined('_JEXEC') or die;
 
 use Codeling\Library\Bfstop\Helper\HtaccessHelper;
-use Joomla\CMS\Http\HttpFactory;
 use Joomla\CMS\Uri\Uri;
 
 /**
@@ -135,7 +134,7 @@ final class HtaccessCheckHelper
 	{
 		try
 		{
-			$http = HttpFactory::getHttp(array(), array('curl', 'stream'));
+			$http = HttpHelper::client(array(), array('curl', 'stream'));
 			$response = $http->get($url, array('Cache-Control' => 'no-cache', 'Pragma' => 'no-cache'), 10);
 			return array((int) $response->getStatusCode(), (string) $response->getBody());
 		}
