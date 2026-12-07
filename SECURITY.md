@@ -2,10 +2,25 @@
 
 ## Supported versions
 
-Security fixes are made for the latest release of the BFStop plugin
-(`plg_system_bfstop`) and the BFStop component (`com_bfstop`). The two are
-released together and need to be on the same major and minor version, so
-please update both.
+BFStop is released as one package, `pkg_bfstop`, which installs the library,
+the system, task, quick icon and console plugins and the component together,
+all with the same version. Install and update the package, not its parts.
+
+| Version | Joomla!    | Security fixes |
+| ------- | ---------- | -------------- |
+| 2.0.x   | 5.4, 6     | yes            |
+| 1.5.x   | 4, 5.0-5.3 | no             |
+| older   |            | no             |
+
+Security fixes are made for the latest 2.0.x release; please check that a
+problem is still there in it. 1.5.x is no longer maintained: Joomla! 4 has
+reached its end of life, and sites on Joomla! 5.0-5.3 can update Joomla! and
+then BFStop.
+
+The packages are published on
+[GitHub](https://github.com/codeling/bfstop/releases), from 2.0 on with
+SHA-256 sums and a build provenance attestation (see `package/README.md`),
+and offered to installed sites by the update server at `https://bfstop.de`.
 
 ## Reporting a vulnerability
 
@@ -15,8 +30,7 @@ available before details are public.
 
 It helps to include:
 
-- the affected version(s) of plugin and component, and the Joomla! and PHP
-  versions,
+- the affected version(s) of BFStop, and the Joomla! and PHP versions,
 - the relevant settings (blocking mode, proxy settings, ...),
 - steps to reproduce, or a proof of concept, and what an attacker gains.
 

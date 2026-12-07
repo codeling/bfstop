@@ -21,8 +21,8 @@ This repository contains all of BFStop, which is released as one package:
   blocked addresses, failed logins and allowed addresses, the log, username
   statistics and IP address information in the administrator backend, and the
   unblock page in the frontend. It used to be the repository
-  [codeling/com_bfstop](https://github.com/codeling/com_bfstop), whose history
-  is part of this one now.
+  [codeling/com_bfstop](https://github.com/codeling/com_bfstop) (archived),
+  whose history is part of this one now.
 - `task/`: the **task plugin** (`plg_task_bfstop`), which runs the daily
   maintenance as a task of Joomla's Task Scheduler.
 - `quickicon/`: the **quick icon plugin** (`plg_quickicon_bfstop`), a tile
@@ -47,7 +47,8 @@ the component (booted through Joomla), so that the same checks apply.
   install them separately: they are released together, and need to have the
   same version.
 - Requirements: Joomla! 5.4 or 6, PHP 8.2 or newer, and MySQL, MariaDB or
-  PostgreSQL. Sites still on Joomla! 4 stay with BFStop 1.5.
+  PostgreSQL. Sites still on Joomla! 4 stay with BFStop 1.5; sites on
+  Joomla! 5.0-5.3 update Joomla! first.
 - After installing (and after the update from 1.5), run the **setup
   assistant** in *Components → Brute Force Stop → Setup Assistant*: it checks
   how visitors reach the site (directly, or through a proxy, load balancer or
@@ -102,14 +103,13 @@ and has examples.
 - Documentation: [the bfstop wiki](https://github.com/codeling/bfstop/wiki)
 - Downloads: [GitHub releases](https://github.com/codeling/bfstop/releases),
   [Joomla! Extensions Directory](https://extensions.joomla.org/extensions/extension/access-a-security/site-security/brute-force-stop/)
-- Changes: [CHANGELOG](CHANGELOG) (for plugin, component and package)
-- Bug tracker (for plugin and component):
-  [codeling/bfstop issues](https://github.com/codeling/bfstop/issues)
+- Changes: [CHANGELOG](CHANGELOG)
+- Bug tracker: [codeling/bfstop issues](https://github.com/codeling/bfstop/issues)
 - Security issues: please don't report them in the bug tracker, see
   [SECURITY.md](SECURITY.md)
 - Update server: `https://bfstop.de/update.xml`
-- Source: [codeling/bfstop](https://github.com/codeling/bfstop) (plugins,
-  component and package)
+- Source: [codeling/bfstop](https://github.com/codeling/bfstop) (all of
+  BFStop)
 - Contact: info@bfstop.de
 
 ## Development
@@ -117,7 +117,7 @@ and has examples.
 - Package and releases: the package is built by `package/build.sh`; how
   versions and releases work is described in
   [package/README.md](package/README.md).
-- Tests: [tests/README.md](tests/README.md), for plugins and component.
+- Tests: [tests/README.md](tests/README.md).
 - `update.xml` (at the top) is an empty file for the sites which still have a
   version of the plugin before 1.1.1, whose update server it was; the update
   server of the package is generated from the GitHub releases
@@ -141,7 +141,7 @@ The optional GeoIP features (country risk score, "Information for IP Address")
 use a copy of the MaxMind DB reader (maxmind-db/reader, Apache-2.0), shipped in
 `library/src/Helper/Geo`, because a Joomla! extension cannot rely on composer at install
 time. It parses a database file with untrusted-format binary data, so it has to
-be updated whenever MaxMind publishes a new release - releases of this plugin
+be updated whenever MaxMind publishes a new release - releases of BFStop
 should never ship an outdated copy.
 
 - **Which version is shipped:** `composer.lock` (package maxmind-db/reader);
@@ -150,7 +150,7 @@ should never ship an outdated copy.
   (`.github/workflows/dependencies.yml`) report new releases and security
   advisories; CI fails if `library/src/Helper/Geo` is not exactly the locked version.
 - **How to update:** `composer update maxmind-db/reader && composer vendor-geoip`,
-  review the diff, run the tests, release plugin and component.
+  review the diff, run the tests, release the package.
 - The GeoLite2/GeoIP2 *database* (`.mmdb`) is separate: you download it and
   configure its path in the component's settings. MaxMind publishes new
   versions of GeoLite2 twice a week (Tuesdays and Fridays), and the

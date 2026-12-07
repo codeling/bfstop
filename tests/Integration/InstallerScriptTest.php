@@ -40,6 +40,16 @@ class InstallerScriptTest extends IntegrationTestCase
 		Factory::getApplication()->getMessageQueue(true);
 	}
 
+	/**
+	 * A 2.x version to update from: the one being installed. A fixed "2.0.0"
+	 * would make the update of a test release (2.0.0-rc1) a downgrade, which
+	 * the installer refuses.
+	 */
+	private static function current2x()
+	{
+		return (string) simplexml_load_file(BFSTOP_PLUGIN_ROOT.'/bfstop.xml')->version;
+	}
+
 	/** The plugin's own params, where versions before 2.0.0 kept the settings. */
 	private function pluginParams()
 	{
@@ -116,8 +126,8 @@ class InstallerScriptTest extends IntegrationTestCase
 		try
 		{
 			$this->assertTrue($this->setupMessageShown('1.5.2', null));
-			$this->assertTrue($this->setupMessageShown('2.0.0', array('mode' => 'install')), 'the setup is still open');
-			$this->assertFalse($this->setupMessageShown('2.0.0', array('mode' => 'upgrade', 'completed' => time())),
+			$this->assertTrue($this->setupMessageShown(self::current2x(), array('mode' => 'install')), 'the setup is still open');
+			$this->assertFalse($this->setupMessageShown(self::current2x(), array('mode' => 'upgrade', 'completed' => time())),
 				'the setup is complete');
 		}
 		finally
@@ -201,7 +211,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			// once the setup is complete, an update leaves the plugin as it is
 			$this->db->setQuery("UPDATE #__extensions SET enabled=1 WHERE type='plugin' AND folder='system' AND element='bfstop'")->execute();
 			\PlgsystembfstopInstallerScript::writeSetupState($this->db, array('completed' => time()));
-			$this->update('2.0.0', array('blockMode' => 'full'));
+			$this->update(self::current2x(), array('blockMode' => 'full'));
 			$this->assertSame(1, (int) $this->queryValue($enabled));
 		}
 		finally
@@ -300,7 +310,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			// still disabled: a direct update says why it is
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
 			unset($_SERVER['HTTP_X_FORWARDED_FOR']);
-			$this->update('2.0.0', array('blockMode' => 'full'), false);
+			$this->update(self::current2x(), array('blockMode' => 'full'), false);
 			$this->assertSame(0, (int) $this->queryValue($enabled));
 			$setup = \PlgsystembfstopInstallerScript::readSetupState($this->db);
 			$this->assertSame(array('mode' => 'upgrade', 'from' => '1.5.2', 'scenario' => 'A', 'headers' => array(),
@@ -310,7 +320,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			$this->db->setQuery("UPDATE #__extensions SET enabled=1 WHERE type='plugin' AND folder='system' AND element='bfstop'")->execute();
 			$_SERVER['REMOTE_ADDR'] = '10.0.0.5';
 			$_SERVER['HTTP_CF_CONNECTING_IP'] = '203.0.113.7';
-			$this->update('2.0.0', array('blockMode' => 'full', 'useProxy' => '1', 'proxyIpAddress' => '10.0.0.5',
+			$this->update(self::current2x(), array('blockMode' => 'full', 'useProxy' => '1', 'proxyIpAddress' => '10.0.0.5',
 				'proxyHeaderSource' => 'HTTP_CF_CONNECTING_IP'));
 			$this->assertSame(1, (int) $this->queryValue($enabled), 'the proxy is set up');
 			$setup = \PlgsystembfstopInstallerScript::readSetupState($this->db);
@@ -400,7 +410,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			$this->assertSame(array('somethingElse' => 1, 'blockMode' => 'off'), json_decode($this->getSettings(), true));
 
 			// a later update leaves them where they are
-			$params = $this->update('2.0.0', array('blockMode' => 'full', 'blockNumber' => '9'));
+			$params = $this->update(self::current2x(), array('blockMode' => 'full', 'blockNumber' => '9'));
 			$this->assertSame('9', $params['blockNumber']);
 		}
 		finally
@@ -419,7 +429,7 @@ class InstallerScriptTest extends IntegrationTestCase
 		$this->db->setQuery('ALTER TABLE '.$table.' RENAME TO '.$away)->execute();
 		try
 		{
-			$this->setInstalledVersion('2.0.0');
+			$this->setInstalledVersion(self::current2x());
 			list($script, $adapter) = $this->script();
 			$this->assertTrue($script->preflight('update', $adapter));
 			$this->assertTrue($script->update($adapter), 'the update itself goes on');
@@ -450,7 +460,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			$params = $this->update('1.5.2', array('blockEnabled' => '1'));
 			$this->assertArrayNotHasKey('enabledForOrigin', $params);
 			// a later update leaves the choice alone
-			$params = $this->update('2.0.0', array('blockMode' => 'full', 'enabledForOrigin' => 3));
+			$params = $this->update(self::current2x(), array('blockMode' => 'full', 'enabledForOrigin' => 3));
 			$this->assertSame(3, $params['enabledForOrigin']);
 		}
 		finally
@@ -490,7 +500,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			$params = $this->update('1.5.2', array('blockEnabled' => '1', 'delayDuration' => '0', 'adaptiveDelay' => '0'));
 			$this->assertArrayNotHasKey('delayDuration', $params);
 			$this->assertFalse($noticeShown());
-			$this->update('2.0.0', array('blockMode' => 'full'));
+			$this->update(self::current2x(), array('blockMode' => 'full'));
 			$this->assertFalse($noticeShown());
 		}
 		finally
@@ -526,7 +536,7 @@ class InstallerScriptTest extends IntegrationTestCase
 			$this->assertTrue((new Repositories($this->logger))->blocks()->isBlocked('2001:db8::41'));
 			// a later update has nothing to convert (and doesn't read the lists)
 			$this->db->setQuery("UPDATE #__bfstop_bannedip SET ipaddress='2001:DB8::41' WHERE id=".$upper)->execute();
-			$this->update('2.0.0', array('blockMode' => 'full'));
+			$this->update(self::current2x(), array('blockMode' => 'full'));
 			$this->assertSame('2001:DB8::41', $this->queryValue('SELECT ipaddress FROM #__bfstop_bannedip WHERE id='.$upper));
 		}
 		finally
@@ -602,11 +612,11 @@ class InstallerScriptTest extends IntegrationTestCase
 			$this->assertSame('1700000000', $this->queryValue("SELECT value FROM #__bfstop_state WHERE name='lastMaintenance'"),
 				'the maintenance ran then');
 			// updating again doesn't make it newer
-			$this->update('2.0.0', array('blockMode' => 'full', 'lastPurge' => 1800000000));
+			$this->update(self::current2x(), array('blockMode' => 'full', 'lastPurge' => 1800000000));
 			$this->assertSame('1700000000', $this->queryValue("SELECT value FROM #__bfstop_state WHERE name='lastMaintenance'"));
 			// never run, as far as it says: it is due - the task is the first to do it
 			$this->db->setQuery('DELETE FROM #__bfstop_state')->execute();
-			$this->update('2.0.0', array('blockMode' => 'full'));
+			$this->update(self::current2x(), array('blockMode' => 'full'));
 			$this->assertGreaterThan(time() - 60, (int) $this->queryValue("SELECT value FROM #__bfstop_state WHERE name='lastMaintenance'"));
 		}
 		finally
@@ -712,14 +722,14 @@ class InstallerScriptTest extends IntegrationTestCase
 		try
 		{
 			file_put_contents($dir.'/.htaccess', $legacy);
-			$this->update('2.0.0', array('blockMode' => 'full', 'htaccessPath' => $dir));
+			$this->update(self::current2x(), array('blockMode' => 'full', 'htaccessPath' => $dir));
 			$this->assertSame("# BEGIN BFStop Blocks\n<If \"-R '192.0.2.1'\">\nRequire all denied\n</If>\nErrorDocument 403 \"Go away\"\n".
 				"# END BFStop Blocks\n\nAuthType Basic\nRequire valid-user\n", file_get_contents($dir.'/.htaccess'));
 			$this->assertNotContains($notRewritten, array_map('strip_tags', $this->messages()));
 
 			// nothing to do for a section of the current form, or no file
 			$current = file_get_contents($dir.'/.htaccess');
-			$this->update('2.0.0', array('blockMode' => 'htaccess', 'htaccessPath' => $dir));
+			$this->update(self::current2x(), array('blockMode' => 'htaccess', 'htaccessPath' => $dir));
 			$this->assertSame($current, file_get_contents($dir.'/.htaccess'));
 			$this->assertTrue(\PlgsystembfstopInstallerScript::replaceLegacyHtaccessSection($dir.'/none/.htaccess'));
 
@@ -728,7 +738,7 @@ class InstallerScriptTest extends IntegrationTestCase
 				file_put_contents($dir.'/.htaccess', $legacy);
 				chmod($dir.'/.htaccess', 0444);
 				chmod($dir, 0555);
-				$this->update('2.0.0', array('blockMode' => 'full', 'htaccessPath' => $dir));
+				$this->update(self::current2x(), array('blockMode' => 'full', 'htaccessPath' => $dir));
 				$this->assertContains($notRewritten, array_map('strip_tags', $this->messages()));
 			}
 		}

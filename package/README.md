@@ -8,7 +8,7 @@ first in `pkg_bfstop.xml`: Joomla installs the extensions of a package in that
 order (and uninstalls them in the reverse one), and the others use it. It used to have a repository of its
 own, codeling/pkg_bfstop, with the extension zips committed into it by hand;
 the component had one too, codeling/com_bfstop, until it was merged into this
-repository (with its history) for 2.0.0.
+repository (with its history) for 2.0.0. Both are archived.
 
 - `pkg_bfstop.xml`: the package manifest.
 - `script.php`: the package's installer script; refuses Joomla! < 5.4 and

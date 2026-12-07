@@ -175,6 +175,6 @@ a Joomla site in it, and the package to update to:
 
     package/build.sh
     export JOOMLA_VERSION=5.4.10 JOOMLA_ROOT=/tmp/bfstop-upgrade \
-        BFSTOP_PACKAGE=build/pkg_bfstop-2.0.0.zip \
+        BFSTOP_PACKAGE=build/pkg_bfstop-$(php tests/lint/check-versions.php --print-version).zip \
         DB_TYPE=mysqli DB_HOST=127.0.0.1 DB_USER=root DB_PASS=secret DB_NAME=bfstop_upgrade
     tests/ci/upgrade-test.sh
