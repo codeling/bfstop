@@ -76,6 +76,7 @@ the site only needs to be set up again when the database schema changes.
 - `performance/`: not a test, a comparison of what two versions of the plugin
   (by default 1.5.2 and the checkout) cost a Joomla site, see its README. Not
   run by phpunit or CI.
+- `proxy/`: a manual test rig in rootless podman (reverse proxies, load balancers, a CDN), see its README. Not run by CI.
 
 GitHub Actions runs everything on each push and pull request, on Joomla 5 and
 6 with MySQL, MariaDB and PostgreSQL, see `.github/workflows/ci.yml`. The
