@@ -1,0 +1,17 @@
+# A Joomla node: PHP, Apache and the PHP extensions of the official image,
+# without its entrypoint (which would install Joomla on its own) - the rig
+# installs Joomla from the verified release download, see lib/init.sh.
+ARG JOOMLA_IMAGE=docker.io/library/joomla:6.2.0-php8.5-apache
+FROM ${JOOMLA_IMAGE}
+# zip: package/build.sh builds the BFStop package with it
+RUN apt-get update && apt-get install -y --no-install-recommends zip && rm -rf /var/lib/apt/lists/*
+# The official image enables remoteip.conf (RemoteIPHeader X-Forwarded-For,
+# all private ranges trusted): Apache would then replace REMOTE_ADDR before
+# PHP sees it, BFStop would never see a proxy, and any client on a private
+# network could choose its address. A plain Apache is what the rig tests, so
+# it is switched off here (scenario tcp-lb switches mod_remoteip on for the
+# PROXY protocol on purpose).
+RUN a2disconf remoteip && a2enmod headers
+COPY rig.conf /etc/apache2/conf-enabled/zz-rig.conf
+ENTRYPOINT []
+CMD ["apache2-foreground"]

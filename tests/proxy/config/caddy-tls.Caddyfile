@@ -1,0 +1,14 @@
+# Scenario caddy-tls (and spoof): TLS with Caddy's own local CA, in front of
+# joomla1. Caddy sets X-Forwarded-For to the client's address (it replaces
+# what the client sent: no trusted_proxies here), X-Forwarded-Proto and
+# X-Forwarded-Host.
+{
+	local_certs
+	skip_install_trust
+	admin off
+}
+
+bfstop.test {
+	tls internal
+	reverse_proxy joomla1:80
+}

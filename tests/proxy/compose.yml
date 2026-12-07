@@ -1,0 +1,110 @@
+# Base of the proxy test rig: the network, the database, the two clients and
+# the first Joomla node. Every scenario adds its proxies (and joomla2) with an
+# override file, scenarios/<name>.yml; proxy.sh runs
+#   podman-compose -f compose.yml -f scenarios/<name>.yml ...
+# Plain Compose spec, apart from the x-podman extension (ignored elsewhere).
+# Variables: see .env.example; proxy.sh exports DATA_DIR (absolute),
+# HOST_UID and HOST_GID.
+
+# podman-compose puts the services into a pod by default, and a pod can't
+# have containers with their own user namespace (userns_mode below)
+x-podman:
+  in_pod: false
+
+networks:
+  rig:
+    ipam:
+      config:
+        - subnet: ${RIG_NET:-172.31.77}.0/24
+
+volumes:
+  db-data:
+
+services:
+  db:
+    image: docker.io/library/mariadb:11.4.13
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rig-db-root-password}
+      MARIADB_DATABASE: ${DB_NAME:-bfstop}
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.5
+
+  client-a:
+    image: localhost/bfstop-proxy-client:3.24.4-r2
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-client-a
+    volumes:
+      # the root certificate of Caddy's local CA, for curl --cacert /ca/root.crt
+      - ${DATA_DIR:-./data}/ca:/ca:ro,z
+      # lib/login.sh (proxy.sh copies lib/ and config/ to DATA_DIR/rig on "up")
+      - ${DATA_DIR:-./data}/rig/lib:/rig:ro,z
+      # packages for "proxy.sh install --web"
+      - ${DATA_DIR:-./data}/packages:/packages:ro,z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.101
+
+  client-b:
+    image: localhost/bfstop-proxy-client:3.24.4-r2
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-client-b
+    volumes:
+      - ${DATA_DIR:-./data}/ca:/ca:ro,z
+      - ${DATA_DIR:-./data}/rig/lib:/rig:ro,z
+      - ${DATA_DIR:-./data}/packages:/packages:ro,z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.102
+
+  # A forward proxy for your browser (tinyproxy): set 127.0.0.1:3128 as its
+  # HTTP and HTTPS proxy, and your requests enter the rig from this address,
+  # as a visitor's would - through a published port, the front proxy would
+  # see its own address instead (rootless port forwarding), and BFStop
+  # couldn't tell the visitor's address. Rig names (bfstop.test, joomla1,
+  # ...) resolve inside the rig: no /etc/hosts entry needed.
+  browser:
+    image: localhost/bfstop-proxy-client:3.24.4-r2
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-browser
+    command: ["tinyproxy", "-d", "-c", "/rig-config/tinyproxy.conf"]
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config:/rig-config:ro,z
+    ports:
+      - "127.0.0.1:${BROWSER_PROXY_PORT:-3128}:3128"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.103
+
+  joomla1:
+    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-joomla1
+    hostname: joomla1
+    # keep-id: your UID is the same number inside the container, and Apache
+    # runs its workers as that UID (APACHE_RUN_USER), so the Joomla root in
+    # DATA_DIR belongs to you on the host and is writable by Apache (Joomla
+    # installs extensions, BFStop writes .htaccess) - no chown, no sudo, no
+    # world-writable files. Apache's parent process runs as the container's
+    # root (user: 0), which is an unprivileged subordinate UID on the host.
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      APACHE_RUN_USER: "#${HOST_UID:-1000}"
+      APACHE_RUN_GROUP: "#${HOST_GID:-1000}"
+      NODE_NAME: joomla1
+    volumes:
+      # :z (shared label, not :Z) - joomla2 mounts the same directory in the
+      # "shared" mode; a no-op where SELinux is off
+      - ${DATA_DIR:-./data}/joomla:/var/www/html:z
+      # a copy of the checkout (proxy.sh stage), for building the package
+      - ${DATA_DIR:-./data}/src:/src:ro,z
+      - ${DATA_DIR:-./data}/cache:/cache:z
+      # lib/ (init.sh)
+      - ${DATA_DIR:-./data}/rig/lib:/rig:ro,z
+      # packages to install (lib/package.sh)
+      - ${DATA_DIR:-./data}/packages:/packages:z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.21
+    depends_on:
+      - db

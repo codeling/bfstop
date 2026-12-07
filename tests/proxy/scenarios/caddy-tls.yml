@@ -1,0 +1,20 @@
+# Scenario caddy-tls: client -> Caddy (TLS, local CA) -> joomla1
+services:
+  caddy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-caddy
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/caddy-tls.Caddyfile:/etc/caddy/Caddyfile:ro,z
+      # Caddy's state, with its local CA (pki/authorities/local/root.crt,
+      # which proxy.sh copies to DATA_DIR/ca for the clients)
+      - ${DATA_DIR:-./data}/caddy:/data:z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${HTTPS_PORT:-8443}:443"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.10
+        aliases:
+          - bfstop.test
+    depends_on:
+      - joomla1

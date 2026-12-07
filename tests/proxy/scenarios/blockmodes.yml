@@ -1,0 +1,54 @@
+# Scenario blockmodes: scenarios caddy-tls and lb at once, for blocking
+# through .htaccess. client -> Caddy (bfstop.test, TLS) -> joomla1, and
+# client -> HAProxy (http://haproxy) -> joomla1 + joomla2. joomla2 mounts
+# DATA_DIR/${JOOMLA2_ROOT}: "joomla" (shared files) or "joomla2" (a copy of
+# its own) - the test switches between them.
+services:
+  caddy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-caddy
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/caddy-tls.Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ${DATA_DIR:-./data}/caddy:/data:z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${HTTPS_PORT:-8443}:443"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.10
+        aliases:
+          - bfstop.test
+    depends_on:
+      - joomla1
+
+  joomla2:
+    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-joomla2
+    hostname: joomla2
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      APACHE_RUN_USER: "#${HOST_UID:-1000}"
+      APACHE_RUN_GROUP: "#${HOST_GID:-1000}"
+      NODE_NAME: joomla2
+    volumes:
+      - ${DATA_DIR:-./data}/${JOOMLA2_ROOT:-joomla}:/var/www/html:z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.22
+    depends_on:
+      - db
+
+  haproxy:
+    image: docker.io/library/haproxy:3.4.8-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy
+    user: "0:0"
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/haproxy-lb.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro,z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.11
+    # not on joomla2: podman-compose makes that a hard dependency, and the
+    # test replaces joomla2 (HAProxy resolves the nodes at run time)
+    depends_on:
+      - joomla1

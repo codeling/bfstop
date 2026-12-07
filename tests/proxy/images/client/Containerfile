@@ -1,0 +1,6 @@
+# A client of the rig: curl (with TLS) and jq. Tests run inside it with
+# "podman exec", so its address on the rig network is the address BFStop
+# should see. tinyproxy: the same image runs the "browser" forward proxy.
+FROM docker.io/library/alpine:3.24.4
+RUN apk add --no-cache curl jq bash tinyproxy
+CMD ["sh", "-c", "trap 'exit 0' TERM INT; sleep infinity & wait"]

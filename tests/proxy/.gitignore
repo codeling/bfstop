@@ -1,0 +1,4 @@
+# everything the rig writes at run time (Joomla files, Caddy's CA, caches)
+/data/
+# your local settings, copied from .env.example by proxy.sh
+/.env

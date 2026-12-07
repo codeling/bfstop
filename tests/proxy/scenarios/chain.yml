@@ -1,0 +1,30 @@
+# Scenario chain: client -> Caddy (TLS) -> HAProxy (HTTP) -> joomla1
+services:
+  caddy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-caddy
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/caddy-chain.Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ${DATA_DIR:-./data}/caddy:/data:z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${HTTPS_PORT:-8443}:443"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.10
+        aliases:
+          - bfstop.test
+    depends_on:
+      - haproxy
+
+  haproxy:
+    image: docker.io/library/haproxy:3.4.8-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy
+    user: "0:0"
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/haproxy-single.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro,z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.11
+    depends_on:
+      - joomla1

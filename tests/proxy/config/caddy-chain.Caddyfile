@@ -1,0 +1,13 @@
+# Scenario chain: Caddy (TLS) in front of HAProxy, which is in front of
+# joomla1. Caddy sets X-Forwarded-For to the client's address; HAProxy adds
+# Caddy's, so the node sees "client, caddy".
+{
+	local_certs
+	skip_install_trust
+	admin off
+}
+
+bfstop.test {
+	tls internal
+	reverse_proxy haproxy:80
+}

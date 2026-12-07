@@ -1,0 +1,18 @@
+# Scenario tcp-lb: client -> HAProxy in TCP mode (no header; port 81 with the
+# PROXY protocol) -> joomla1
+services:
+  haproxy-tcp:
+    image: docker.io/library/haproxy:3.4.8-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy-tcp
+    user: "0:0"
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/haproxy-tcp.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro,z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.12
+        aliases:
+          - bfstop.test
+    depends_on:
+      - joomla1

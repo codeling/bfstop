@@ -1,0 +1,41 @@
+# Scenario lb: client -> HAProxy (HTTP mode, round robin) -> joomla1 + joomla2,
+# one database, one Joomla root (shared mode)
+services:
+  joomla2:
+    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-joomla2
+    hostname: joomla2
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      APACHE_RUN_USER: "#${HOST_UID:-1000}"
+      APACHE_RUN_GROUP: "#${HOST_GID:-1000}"
+      NODE_NAME: joomla2
+    volumes:
+      # JOOMLA2_ROOT: "joomla" (shared with joomla1, the default) or
+      # "joomla2" (a copy of its own, see scenario blockmodes)
+      - ${DATA_DIR:-./data}/${JOOMLA2_ROOT:-joomla}:/var/www/html:z
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.22
+    depends_on:
+      - db
+
+  haproxy:
+    image: docker.io/library/haproxy:3.4.8-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy
+    # the image runs as an unprivileged user, which can't bind port 80; the
+    # container's root is your own UID on the host (rootless), not root
+    user: "0:0"
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/haproxy-lb.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro,z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.11
+        aliases:
+          - bfstop.test
+    depends_on:
+      - joomla1
+      - joomla2
