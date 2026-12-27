@@ -26,23 +26,15 @@ use Codeling\Library\Bfstop\Repository\BlockRepository;
 use Codeling\Library\Bfstop\Repository\Repositories;
 use Codeling\Library\Bfstop\Helper\HtaccessHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Factory\MVCFactory;
 
 /**
  * Database access of the component (component/).
  */
 class ComponentTest extends IntegrationTestCase
 {
-	private function model($class)
-	{
-		$model = new $class(array('dbo' => $this->db), new MVCFactory('Codeling\\Component\\Bfstop'));
-		$model->setDatabase($this->db);
-		return $model;
-	}
-
 	private function listCount($class)
 	{
-		$model = $this->model($class);
+		$model = $this->componentModel($class);
 		$getListQuery = new \ReflectionMethod($model, 'getListQuery');
 		$this->db->setQuery($getListQuery->invoke($model));
 		return count($this->db->loadObjectList());
@@ -54,7 +46,7 @@ class ComponentTest extends IntegrationTestCase
 	 */
 	private function saveNew($modelClass, array $data)
 	{
-		$model = $this->model($modelClass);
+		$model = $this->componentModel($modelClass);
 		$model->getState(); // populate the state now, so it doesn't overwrite the saved id later
 		$this->assertTrue($model->save(array('id' => '') + $data), implode(', ', $model->getErrors()));
 		return (int) $model->getState($model->getName().'.id');
@@ -75,7 +67,7 @@ class ComponentTest extends IntegrationTestCase
 		$this->assertSame(1, $this->listCount(AllowlistModel::class));
 		$this->assertSame(1, $this->listCount(FailedloginlistModel::class));
 
-		$this->model(AllowlistModel::class)->remove(array($allowId), $this->logger);
+		$this->componentModel(AllowlistModel::class)->remove(array($allowId), $this->logger);
 		$this->assertSame(0, $this->listCount(AllowlistModel::class));
 	}
 
@@ -83,7 +75,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		$this->insert('#__bfstop_failedlogin', array('ipaddress' => '192.0.2.1', 'logtime' => self::minutesAgo(31 * 24 * 60), 'username' => 'old', 'origin' => 0));
 		$this->insert('#__bfstop_failedlogin', array('ipaddress' => '192.0.2.1', 'logtime' => self::minutesAgo(0), 'username' => 'new', 'origin' => 0));
-		$this->assertSame(1, $this->model(FailedloginlistModel::class)->purgeOlderThan(30));
+		$this->assertSame(1, $this->componentModel(FailedloginlistModel::class)->purgeOlderThan(30));
 		$this->assertSame('new', $this->queryValue('SELECT username FROM #__bfstop_failedlogin'));
 	}
 
@@ -95,7 +87,7 @@ class ComponentTest extends IntegrationTestCase
 			'first_attempt' => self::minutesAgo(40 * 24 * 60), 'last_attempt' => self::minutesAgo(31 * 24 * 60)));
 
 		$this->assertSame(2, $this->listCount(UsernamestatsModel::class));
-		$model = $this->model(UsernamestatsModel::class);
+		$model = $this->componentModel(UsernamestatsModel::class);
 		$this->assertSame(12, $model->getMaxAttempts());
 		$this->assertSame(1, $model->purgeNotSeenFor(30));
 		$this->assertSame('Admin', $this->queryValue('SELECT username FROM #__bfstop_username_stats'));
@@ -109,7 +101,7 @@ class ComponentTest extends IntegrationTestCase
 		$helper = new Repositories($this->logger);
 		$this->assertTrue($helper->blocks()->isBlocked('203.0.113.5'));
 
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$this->assertSame(TokenunblockModel::ResultNotFound, $model->process('expired', true, '203.0.113.5', $this->logger),
 			'expired token must not unblock');
 		$this->logger->errors = array(); // expected: "no block found" error
@@ -126,7 +118,7 @@ class ComponentTest extends IntegrationTestCase
 		$blockId = $this->insert('#__bfstop_bannedip', array('ipaddress' => $ip, 'crdate' => self::minutesAgo(0), 'duration' => 60), 'id');
 		$this->insert('#__bfstop_unblock_token', array('token' => 'valid', 'block_id' => $blockId, 'crdate' => self::minutesAgo(60)));
 		$helper = new Repositories($this->logger);
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$tokens = 'SELECT COUNT(*) FROM #__bfstop_unblock_token';
 
 		$this->assertSame(TokenunblockModel::ResultInvalid, $model->process('', true, $ip, $this->logger));
@@ -168,7 +160,7 @@ class ComponentTest extends IntegrationTestCase
 		$blockId = $this->insert('#__bfstop_bannedip', array('ipaddress' => $ip, 'crdate' => self::minutesAgo(0), 'duration' => 60), 'id');
 		$this->insert('#__bfstop_unblock_token', array('token' => 'expired', 'block_id' => $blockId, 'crdate' => self::minutesAgo(4 * 24 * 60)));
 		$this->insert('#__bfstop_unblock_token', array('token' => 'used', 'block_id' => $blockId, 'crdate' => self::minutesAgo(10)));
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$this->assertSame(TokenunblockModel::ResultUnblocked, $model->process('used', true, $ip, $this->logger));
 		$this->assertSame(TokenunblockModel::ResultNotFound, $model->process('used', true, $ip, $this->logger), 'used up');
 		$this->assertSame(TokenunblockModel::ResultNotFound, $model->process('expired', true, $ip, $this->logger));
@@ -183,7 +175,7 @@ class ComponentTest extends IntegrationTestCase
 		$this->insert('#__bfstop_unblock_token', array('token' => 'orphan', 'block_id' => $blockId, 'crdate' => self::minutesAgo(1)));
 		$this->db->setQuery('DELETE FROM #__bfstop_bannedip WHERE id='.(int) $blockId);
 		$this->db->execute();
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$this->assertSame(TokenunblockModel::ResultNotFound, $model->process('orphan', true, '198.51.100.9', $this->logger));
 		$this->assertSame(0, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_unblock'));
 		$this->logger->errors = array(); // expected: "no block found"
@@ -193,7 +185,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		$blockId = $this->insert('#__bfstop_bannedip', array('ipaddress' => '2001:db8::1', 'crdate' => self::minutesAgo(0), 'duration' => 60), 'id');
 		$this->insert('#__bfstop_unblock_token', array('token' => 'valid', 'block_id' => $blockId, 'crdate' => self::minutesAgo(1)));
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$this->assertSame(TokenunblockModel::ResultWrongIp, $model->process('valid', true, '2001:db8::2', $this->logger));
 		$this->assertSame(TokenunblockModel::ResultUnblocked, $model->process('valid', true, '2001:0DB8:0:0:0:0:0:1', $this->logger));
 	}
@@ -224,7 +216,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		$blockId = $this->insert('#__bfstop_bannedip', array('ipaddress' => '2001:db8:1:2::/64', 'crdate' => self::minutesAgo(0), 'duration' => 60), 'id');
 		$this->insert('#__bfstop_unblock_token', array('token' => 'valid', 'block_id' => $blockId, 'crdate' => self::minutesAgo(1)));
-		$model = $this->model(TokenunblockModel::class);
+		$model = $this->componentModel(TokenunblockModel::class);
 		$this->assertSame(TokenunblockModel::ResultWrongIp, $model->process('valid', true, '2001:db8:1:3::1', $this->logger));
 		$this->assertSame(TokenunblockModel::ResultWrongIp, $model->process('valid', true, '203.0.113.5', $this->logger));
 		$this->assertSame(TokenunblockModel::ResultUnblocked, $model->process('valid', true, '2001:db8:1:2:abcd::77', $this->logger));
@@ -270,7 +262,7 @@ class ComponentTest extends IntegrationTestCase
 		// tests/ci/install-joomla.sh creates the super user as "Admin"
 		$app = Factory::getApplication();
 		$app->getMessageQueue(true);
-		$controller = new DisplayController(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'), new MVCFactory('Codeling\\Component\\Bfstop'), $app, $app->getInput());
+		$controller = new DisplayController(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'), self::componentFactory(), $app, $app->getInput());
 		$controller->warnIfAdminUserExists();
 		$this->assertCount(1, $app->getMessageQueue(true));
 	}
@@ -279,7 +271,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		// Joomla shows the messages as HTML
 		$app = Factory::getApplication();
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$app->getMessageQueue(true);
 		$evil = '<script>alert(1)</script>';
 		$messages = IpValidateHelper::rangeError($evil).IpValidateHelper::rangeError('203.0.113.0/'.$evil).
@@ -288,28 +280,21 @@ class ComponentTest extends IntegrationTestCase
 		$this->assertStringContainsString('&lt;script&gt;', $messages);
 	}
 
-	private function settingsForm()
-	{
-		$form = new \Joomla\CMS\Form\Form('com_bfstop.settings');
-		$form->loadFile(BFSTOP_COMPONENT_ROOT.'/admin/forms/settings.xml');
-		return $form;
-	}
-
 	public function testSettingsOnlyTakeTheValuesTheyOffer()
 	{
 		// a part to be active for has to be ticked
 		$valid = array('enabledForOrigin' => array('1', '4'));
-		$form = $this->settingsForm();
+		$form = SettingsModel::settingsForm();
 		$this->assertTrue($form->validate(array('params' => $valid + array('blockMode' => 'htaccess', 'blockNumber' => '10',
 			'accountAttackPoints' => '3', 'emailaddress' => 'a@example.org; b@example.org'))));
 		foreach (array(array('blockMode', 'everything'), array('accountAttackPoints', '100000'), array('blockNumber', '-3'),
 			array('ipv6PrefixLength', '0'), array('unknownUsernameMode', 'x'), array('maxBlocksBefore', '7'),
 			array('enabledForOrigin', array('3')), array('enabledForOrigin', '')) as list($name, $value))
 		{
-			$this->assertFalse($this->settingsForm()->validate(array('params' => array($name => $value) + $valid)),
+			$this->assertFalse(SettingsModel::settingsForm()->validate(array('params' => array($name => $value) + $valid)),
 				"$name=".json_encode($value));
 		}
-		$this->assertFalse($this->settingsForm()->validate(array('params' => array('blockNumber' => '10'))),
+		$this->assertFalse(SettingsModel::settingsForm()->validate(array('params' => array('blockNumber' => '10'))),
 			'no part ticked');
 	}
 
@@ -330,7 +315,7 @@ class ComponentTest extends IntegrationTestCase
 		$this->assertSame(array(), SettingsModel::paramsForStorage(array('enabledForOrigin' => array())));
 		$this->assertSame(array(), SettingsModel::paramsForStorage(array('enabledForOrigin' => array('8'))));
 		// and the form ticks the parts of the stored bitmask
-		$form = $this->settingsForm();
+		$form = SettingsModel::settingsForm();
 		$form->bind(array('params' => SettingsModel::paramsForForm(array('enabledForOrigin' => 5))));
 		$html = $form->getInput('enabledForOrigin', 'params');
 		$this->assertSame(3, preg_match_all('/<input type="checkbox"/', $html), $html);
@@ -340,7 +325,7 @@ class ComponentTest extends IntegrationTestCase
 		try
 		{
 			$this->setSettings(json_encode(array('enabledForOrigin' => 3)));
-			$model = $this->model(SettingsModel::class);
+			$model = $this->componentModel(SettingsModel::class);
 			$model->getState();
 			$formData = (new \ReflectionMethod($model, 'loadFormData'))->invoke($model);
 			$this->assertSame(array('1', '2'), $formData->params['enabledForOrigin']);
@@ -393,7 +378,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		$a = $this->insert('#__bfstop_allowlist', array('ipaddress' => '203.0.113.1', 'notes' => ''), 'id');
 		$b = $this->insert('#__bfstop_allowlist', array('ipaddress' => '203.0.113.2', 'notes' => ''), 'id');
-		$model = $this->model(AllowlistModel::class);
+		$model = $this->componentModel(AllowlistModel::class);
 		// whatever the request sent in cid[] is made into numbers: only $a is meant
 		$message = $model->remove(array((string) $a, 'x', '0; DELETE FROM #__bfstop_allowlist'), $this->logger);
 		$this->assertNotSame('', $message);
@@ -450,11 +435,11 @@ class ComponentTest extends IntegrationTestCase
 				$htaccess->denyIP($ip);              // .63: added by hand, no block in the database
 			}
 
-			$this->model(BlocklistModel::class)->unblock(array($byBackend), $this->logger);
+			$this->componentModel(BlocklistModel::class)->unblock(array($byBackend), $this->logger);
 			$this->assertSame(array('203.0.113.61', '203.0.113.62', '203.0.113.63'), $htaccess->getDeniedIPs());
 
 			$this->assertSame(TokenunblockModel::ResultUnblocked,
-				$this->model(TokenunblockModel::class)->process('valid', true, '203.0.113.62', $this->logger));
+				$this->componentModel(TokenunblockModel::class)->process('valid', true, '203.0.113.62', $this->logger));
 			$this->assertSame(array('203.0.113.61', '203.0.113.63'), $htaccess->getDeniedIPs());
 
 			// an IPv6 client is blocked by its /56, the file has its /64 (see
@@ -464,10 +449,10 @@ class ComponentTest extends IntegrationTestCase
 			$this->insert('#__bfstop_unblock_token', array('token' => 'valid6', 'block_id' => $byToken, 'crdate' => self::minutesAgo(1)));
 			$htaccess->denyIP('2001:db8:5:1::/64');
 			$htaccess->denyIP('2001:db8:6:9::/64');
-			$this->model(BlocklistModel::class)->unblock(array($byBackend), $this->logger);
+			$this->componentModel(BlocklistModel::class)->unblock(array($byBackend), $this->logger);
 			$this->assertSame(array('203.0.113.61', '203.0.113.63', '2001:db8:6:9::/64'), $htaccess->getDeniedIPs());
 			$this->assertSame(TokenunblockModel::ResultUnblocked,
-				$this->model(TokenunblockModel::class)->process('valid6', true, '2001:db8:6:9::1', $this->logger));
+				$this->componentModel(TokenunblockModel::class)->process('valid6', true, '2001:db8:6:9::1', $this->logger));
 			$this->assertSame(array('203.0.113.61', '203.0.113.63'), $htaccess->getDeniedIPs());
 		}
 		finally
@@ -493,7 +478,7 @@ class ComponentTest extends IntegrationTestCase
 			}
 			$items = function ($start, $limit)
 			{
-				$model = $this->model(HtblocklistModel::class);
+				$model = $this->componentModel(HtblocklistModel::class);
 				$model->getState(); // populated now, not over what is set below
 				$model->setState('list.direction', 'ASC');
 				$model->setState('list.start', $start);
@@ -572,7 +557,7 @@ class ComponentTest extends IntegrationTestCase
 		$save = function (array $stored, array $params)
 		{
 			$this->setSettings(json_encode($stored));
-			$model = $this->model(SettingsModel::class);
+			$model = $this->componentModel(SettingsModel::class);
 			$model->getState();
 			$this->assertTrue($model->save(array('params' => $params + array('logLevel' => 8))), implode(', ', $model->getErrors()));
 		};
@@ -711,7 +696,7 @@ class ComponentTest extends IntegrationTestCase
 
 			$id = $this->insert('#__bfstop_bannedip', array('ipaddress' => '203.0.113.77',
 				'crdate' => self::minutesAgo(0), 'duration' => 60), 'id');
-			$this->model(BlocklistModel::class)->unblock(array($id), $this->logger);
+			$this->componentModel(BlocklistModel::class)->unblock(array($id), $this->logger);
 			$rows = $logged();
 			$this->assertCount(1, $rows);
 			$this->assertSame('COM_BFSTOP_ACTIONLOG_BLOCKS_LIFTED', $rows[0]->message_language_key);
@@ -771,7 +756,7 @@ class ComponentTest extends IntegrationTestCase
 			// the probe is gone again, whatever the outcome
 			$this->assertSame(array(), glob($root.'/sub/bfstop-check-*'));
 
-			Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+			Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 			$controller = \Codeling\Component\Bfstop\Administrator\Controller\SettingsController::class;
 			list($message, $type) = $controller::htaccessCheckMessage(array($check::Effective, '403'), '/var/www/<site>');
 			$this->assertSame('message', $type);
@@ -936,7 +921,7 @@ class ComponentTest extends IntegrationTestCase
 			define('JPATH_COMPONENT', JPATH_ADMINISTRATOR.'/components/com_bfstop');
 		}
 		\Joomla\CMS\Form\Form::addFormPath(BFSTOP_COMPONENT_ROOT.'/admin/forms');
-		$model = $this->model(BlockModel::class);
+		$model = $this->componentModel(BlockModel::class);
 		$model->getState(); // populated now, so it doesn't overwrite the id
 		$model->setState('block.id', $id);
 		return $model->getForm();
@@ -946,11 +931,11 @@ class ComponentTest extends IntegrationTestCase
 	{
 		foreach (array('-5', 'abc', '1.5', '') as $duration)
 		{
-			$model = $this->model(BlockModel::class);
+			$model = $this->componentModel(BlockModel::class);
 			$this->assertFalse($model->save(array('id' => '', 'ipaddress' => '203.0.113.81', 'crdate' => '',
 				'duration' => $duration)), "duration '$duration'");
 		}
-		$model = $this->model(BlockModel::class);
+		$model = $this->componentModel(BlockModel::class);
 		$this->assertFalse($model->save(array('id' => '', 'ipaddress' => '203.0.113.81', 'crdate' => 'tomorrow',
 			'duration' => '60')), 'no time');
 		$this->assertSame(0, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_bannedip'));
@@ -1014,7 +999,7 @@ class ComponentTest extends IntegrationTestCase
 		// editing: the form shows the day the block starts on, and gives it back
 		$started = self::minutesAgo(30);
 		$id = $this->insert('#__bfstop_bannedip', array('ipaddress' => '203.0.113.94', 'crdate' => $started, 'duration' => 60), 'id');
-		$model = $this->model(BlockModel::class);
+		$model = $this->componentModel(BlockModel::class);
 		$model->getState();
 		$this->assertTrue($model->save(array('id' => $id, 'ipaddress' => '203.0.113.94',
 			'crdate' => substr($started, 0, 10), 'duration' => '120')), implode(', ', $model->getErrors()));
@@ -1054,7 +1039,7 @@ class ComponentTest extends IntegrationTestCase
 			// edited: another address, a duration which is over
 			$save = function ($id, array $data)
 			{
-				$model = $this->model(BlockModel::class);
+				$model = $this->componentModel(BlockModel::class);
 				$model->getState();
 				$this->assertTrue($model->save(array('id' => $id) + $data), implode(', ', $model->getErrors()));
 			};
@@ -1105,7 +1090,7 @@ class ComponentTest extends IntegrationTestCase
 		// every list can still be sorted by every column it offers
 		foreach (array(AllowlistModel::class, BlocklistModel::class, FailedloginlistModel::class, UsernamestatsModel::class) as $class)
 		{
-			$model = $this->model($class);
+			$model = $this->componentModel($class);
 			$model->getState(); // populate the state now, so it doesn't overwrite what is set here
 			foreach ((new \ReflectionProperty($class, 'filter_fields'))->getValue($model) as $column)
 			{
@@ -1134,7 +1119,7 @@ class ComponentTest extends IntegrationTestCase
 			$head = file_get_contents(BFSTOP_COMPONENT_ROOT.'/admin/tmpl/'.$view.'/default_head.php');
 			preg_match_all("#'grid\.sort',\s*'\w+',\s*'([^']+)'#", $head, $m);
 			$this->assertNotEmpty($m[1], $view);
-			$filterFields = (new \ReflectionProperty($class, 'filter_fields'))->getValue($this->model($class));
+			$filterFields = (new \ReflectionProperty($class, 'filter_fields'))->getValue($this->componentModel($class));
 			foreach ($m[1] as $column)
 			{
 				$this->assertContains($column, $filterFields, "$view: column $column");
@@ -1164,12 +1149,12 @@ class ComponentTest extends IntegrationTestCase
 	{
 		// without $live_site, the link would have the host the attacker's
 		// request named, see BlockPolicy::effectiveNotifyBlockedUser()
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$data = array('params' => array('enabledForOrigin' => array('1'), 'notifyBlockedUser' => '2'));
 		$validate = function () use (&$data)
 		{
-			$model = $this->model(SettingsModel::class);
-			return array($model->validate($this->settingsForm(), $data), $model->getErrors());
+			$model = $this->componentModel(SettingsModel::class);
+			return array($model->validate(SettingsModel::settingsForm(), $data), $model->getErrors());
 		};
 		list($valid, $errors) = $this->withLiveSite('', $validate);
 		$this->assertFalse($valid);
@@ -1190,11 +1175,11 @@ class ComponentTest extends IntegrationTestCase
 	{
 		// a floor above the threshold would raise it for every client, see
 		// BlockPolicy::effectiveBlockNumber()
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$validate = function ($blockNumber, $minBlockNumber)
 		{
-			$model = $this->model(SettingsModel::class);
-			$valid = $model->validate($this->settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
+			$model = $this->componentModel(SettingsModel::class);
+			$valid = $model->validate(SettingsModel::settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
 				'blockNumber' => (string) $blockNumber, 'riskMinBlockNumber' => (string) $minBlockNumber)));
 			return array($valid, implode(' ', array_map('strval', $model->getErrors())));
 		};
@@ -1211,13 +1196,13 @@ class ComponentTest extends IntegrationTestCase
 	public function testBlockingThroughHtaccessIsRefusedOnNginx()
 	{
 		// nginx never reads the file: the mode would only pretend to block
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$software = $_SERVER['SERVER_SOFTWARE'] ?? null;
 		$validate = function ($server, $mode)
 		{
 			$_SERVER['SERVER_SOFTWARE'] = $server;
-			$model = $this->model(SettingsModel::class);
-			$valid = $model->validate($this->settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
+			$model = $this->componentModel(SettingsModel::class);
+			$valid = $model->validate(SettingsModel::settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
 				'blockMode' => $mode)));
 			return array($valid, implode(' ', array_map('strval', $model->getErrors())));
 		};
@@ -1252,7 +1237,7 @@ class ComponentTest extends IntegrationTestCase
 		// where the administrator's request came from, the forwarding headers
 		// it carried and the address the plugin makes of it, for them to see
 		// whether the proxy settings fit
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$view = \Codeling\Component\Bfstop\Administrator\View\Settings\HtmlView::class;
 		$check = $view::addressCheck(array('REMOTE_ADDR' => '198.51.100.7',
 			'HTTP_X_FORWARDED_FOR' => '203.0.113.5, <b>x</b>', 'HTTP_CLIENT_IP' => '', 'HTTP_HOST' => 'example.org'),
@@ -1276,7 +1261,7 @@ class ComponentTest extends IntegrationTestCase
 
 	public function testSettingsPageProposesTheLiveSite()
 	{
-		Factory::getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin');
 		$note = \Codeling\Component\Bfstop\Administrator\View\Settings\HtmlView::liveSiteNote();
 		$root = rtrim(\Joomla\CMS\Uri\Uri::root(), '/');
 		$this->assertStringContainsString('<code>public $live_site = &#039;'.htmlspecialchars($root, ENT_QUOTES, 'UTF-8').'&#039;;</code>', $note);
@@ -1293,7 +1278,7 @@ class ComponentTest extends IntegrationTestCase
 			{
 				$app->getMessageQueue(true);
 				$controller = new DisplayController(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'),
-					new MVCFactory('Codeling\\Component\\Bfstop'), $app, $app->getInput());
+					self::componentFactory(), $app, $app->getInput());
 				$controller->warnIfUnblockLinksNeedLiveSite();
 				return count($app->getMessageQueue(true));
 			});
@@ -1347,7 +1332,7 @@ class ComponentTest extends IntegrationTestCase
 		{
 			$messages = function ($direction)
 			{
-				$model = $this->model(\Codeling\Component\Bfstop\Administrator\Model\LogModel::class);
+				$model = $this->componentModel(\Codeling\Component\Bfstop\Administrator\Model\LogModel::class);
 				$model->getState();
 				$model->setState('list.ordering', 'priority');
 				$model->setState('list.direction', $direction);
@@ -1382,7 +1367,7 @@ class ComponentTest extends IntegrationTestCase
 			file_put_contents($logFile, "#<?php die('Forbidden.'); ?>\n2026-01-01T00:00:00+00:00 INFO an entry\n");
 			$app->loadIdentity(self::userWith($actions));
 			$controller = new \Codeling\Component\Bfstop\Administrator\Controller\LogController(
-				array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'), new MVCFactory('Codeling\\Component\\Bfstop'), $app, $input);
+				array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'), self::componentFactory(), $app, $input);
 			$controller->clear();
 			clearstatcache();
 			return !(is_file($logFile) && str_contains((string) file_get_contents($logFile), 'an entry'));
@@ -1411,7 +1396,7 @@ class ComponentTest extends IntegrationTestCase
 		{
 			$class = '\\Codeling\\Component\\Bfstop\\Administrator\\Controller\\'.$name.'Controller';
 			$controller = new $class(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-				new MVCFactory('Codeling\\Component\\Bfstop'), $app, $app->getInput());
+				self::componentFactory(), $app, $app->getInput());
 			$tasks = array_map('strtolower', $controller->getTasks());
 			$this->assertContains(strtolower($task), $tasks, $name);
 			foreach (array('publish', 'unpublish', 'delete', 'checkin', 'saveorder', 'reorder', 'archive', 'trash') as $inherited)
@@ -1429,7 +1414,7 @@ class ComponentTest extends IntegrationTestCase
 		$original = $app->getIdentity();
 		$controller = new \Codeling\Component\Bfstop\Administrator\Controller\AllowController(
 			array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-			new MVCFactory('Codeling\\Component\\Bfstop'), $app, $app->getInput());
+			self::componentFactory(), $app, $app->getInput());
 		$allowAdd = new \ReflectionMethod($controller, 'allowAdd');
 		$allowEdit = new \ReflectionMethod($controller, 'allowEdit');
 		try
@@ -1472,7 +1457,7 @@ class ComponentTest extends IntegrationTestCase
 			// the tests run in the site application: the backend's controller
 			// would look for the site's models
 			$controller = new class(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-				new MVCFactory('Codeling\\Component\\Bfstop'), $app, $input)
+				self::componentFactory(), $app, $input)
 				extends \Codeling\Component\Bfstop\Administrator\Controller\HtblockController
 			{
 				public function getModel($name = '', $prefix = '', $config = array())
@@ -1566,7 +1551,7 @@ class ComponentTest extends IntegrationTestCase
 			// the tests run in the site application: the backend's controller
 			// would look for the site's models
 			$controller = new class(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-				new MVCFactory('Codeling\\Component\\Bfstop'), $app, $input)
+				self::componentFactory(), $app, $input)
 				extends \Codeling\Component\Bfstop\Administrator\Controller\HtblocklistController
 			{
 				public function getModel($name = 'htblocklist', $prefix = '', $config = array())
@@ -1622,7 +1607,7 @@ class ComponentTest extends IntegrationTestCase
 	{
 		$controller = new \Codeling\Component\Bfstop\Administrator\Controller\BlockController(
 			array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-			new MVCFactory('Codeling\\Component\\Bfstop'), Factory::getApplication(), Factory::getApplication()->getInput());
+			self::componentFactory(), Factory::getApplication(), Factory::getApplication()->getInput());
 		$allowSave = new \ReflectionMethod($controller, 'allowSave');
 		$app = Factory::getApplication();
 		$original = $app->getIdentity();
@@ -1649,8 +1634,8 @@ class ComponentTest extends IntegrationTestCase
 	public function testBlockedMessageIsFilteredAsHtml()
 	{
 		// the plugin shows it as HTML to every blocked visitor
-		$model = $this->model(SettingsModel::class);
-		$valid = $model->validate($this->settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
+		$model = $this->componentModel(SettingsModel::class);
+		$valid = $model->validate(SettingsModel::settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
 			'blockedMessage' => '<b>Blocked</b><script>alert(1)</script><img src=x onerror=alert(2)>')));
 		$this->assertIsArray($valid, implode(', ', $model->getErrors()));
 		$this->assertStringContainsString('<b>Blocked</b>', $valid['params']['blockedMessage']);
@@ -1664,8 +1649,8 @@ class ComponentTest extends IntegrationTestCase
 		// huge network would let anybody in it name any client address
 		$valid = function ($proxies)
 		{
-			$model = $this->model(SettingsModel::class);
-			return is_array($model->validate($this->settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
+			$model = $this->componentModel(SettingsModel::class);
+			return is_array($model->validate(SettingsModel::settingsForm(), array('params' => array('enabledForOrigin' => array('1'),
 				'useProxy' => '1', 'proxyIpAddress' => $proxies))));
 		};
 		foreach (array('', '192.0.2.1', '192.0.2.1, 198.51.100.0/24', "104.16.0.0/13\n2400:cb00::/32; 2a06:98c0::/29",
@@ -1704,7 +1689,7 @@ class ComponentTest extends IntegrationTestCase
 		$this->assertStringNotContainsString('<img', $message, 'Joomla shows the message as HTML');
 		$this->assertStringContainsString('&lt;img', $message);
 		// and the settings form uses it
-		$field = $this->settingsForm()->getFieldXml('proxyIpAddress', 'params');
+		$field = SettingsModel::settingsForm()->getFieldXml('proxyIpAddress', 'params');
 		$this->assertSame('proxylist', (string) $field['validate']);
 	}
 
@@ -1739,7 +1724,7 @@ class ComponentTest extends IntegrationTestCase
 		$checkedOut = fn ($id) => (int) $this->queryValue('SELECT checked_out FROM #__extensions WHERE extension_id='.$id);
 		$controller = new \Codeling\Component\Bfstop\Administrator\Controller\SettingsController(
 			array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop', 'option' => 'com_bfstop'),
-			new MVCFactory('Codeling\\Component\\Bfstop'), $app, $input);
+			self::componentFactory(), $app, $input);
 		$allowAdd = new \ReflectionMethod($controller, 'allowAdd');
 		$allowEdit = new \ReflectionMethod($controller, 'allowEdit');
 		$user = function (array $actions)
@@ -1762,7 +1747,7 @@ class ComponentTest extends IntegrationTestCase
 				$this->assertSame($isAdmin, $allowEdit->invoke($controller, array('extension_id' => $other), 'extension_id'));
 				$this->assertSame($isAdmin, $allowAdd->invoke($controller, array()));
 			}
-			$model = $this->model(SettingsModel::class);
+			$model = $this->componentModel(SettingsModel::class);
 			$this->assertTrue($model->checkout($other));
 			$this->assertTrue($model->checkout($settings));
 			$this->assertSame(0, $checkedOut($other));
@@ -1806,7 +1791,7 @@ class ComponentTest extends IntegrationTestCase
 		try
 		{
 			$app->loadIdentity(self::userWith(array('core.manage', 'core.admin')));
-			$model = $this->model(SettingsModel::class);
+			$model = $this->componentModel(SettingsModel::class);
 			$this->assertTrue($model->save(array('params' => array('blockNumber' => '12', 'logLevel' => 8),
 				'rules' => array('core.delete' => array('6' => '0')))), implode(', ', $model->getErrors()));
 			$this->assertSame(array('6' => 0), json_decode($this->queryValue("SELECT rules FROM #__assets WHERE name='com_bfstop'"),
@@ -1820,7 +1805,7 @@ class ComponentTest extends IntegrationTestCase
 
 			// who may not change the permissions changes none of them
 			$app->loadIdentity(self::userWith(array('core.manage')));
-			$model = $this->model(SettingsModel::class);
+			$model = $this->componentModel(SettingsModel::class);
 			$this->assertFalse($model->save(array('params' => array('blockNumber' => '13'),
 				'rules' => array('core.delete' => array('6' => '1')))));
 			$this->assertSame(array('6' => 0), json_decode($this->queryValue("SELECT rules FROM #__assets WHERE name='com_bfstop'"),

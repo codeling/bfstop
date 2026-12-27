@@ -14,7 +14,6 @@ use Codeling\Library\Bfstop\Service\Setup\ProxyDetector;
 use Codeling\Library\Bfstop\Service\Setup\SetupState;
 use Codeling\Plugin\Quickicon\Bfstop\Extension\Bfstop as QuickIcon;
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Factory\MVCFactory;
 use Joomla\Module\Quickicon\Administrator\Event\QuickIconsEvent;
 
 /**
@@ -61,7 +60,7 @@ class SetupTest extends IntegrationTestCase
 	{
 		$id = (int) $this->queryValue("SELECT u.id FROM #__users u INNER JOIN #__user_usergroup_map m ON m.user_id = u.id ".
 			"WHERE m.group_id = 8 ORDER BY u.id");
-		return Factory::getContainer()->get(\Joomla\CMS\User\UserFactoryInterface::class)->loadUserById($id);
+		return self::userById($id);
 	}
 
 	private function setPluginEnabled($enabled)
@@ -72,9 +71,7 @@ class SetupTest extends IntegrationTestCase
 
 	private function model(): SetupModel
 	{
-		$model = new SetupModel(array('dbo' => $this->db), new MVCFactory('Codeling\\Component\\Bfstop'));
-		$model->setDatabase($this->db);
-		return $model;
+		return $this->componentModel(SetupModel::class);
 	}
 
 	private function stored()
@@ -146,10 +143,7 @@ class SetupTest extends IntegrationTestCase
 	{
 		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
 		$app = Factory::getApplication();
-		// as the controller and the console command make it
-		$model = $app->bootComponent('com_bfstop')->getMVCFactory()
-			->createModel('Setup', 'Administrator', array('ignore_request' => true));
-		$model->setCurrentUser($app->getIdentity());
+		$model = $this->model();
 		$deprecations = array();
 		set_error_handler(function ($severity, $message) use (&$deprecations)
 		{
@@ -279,7 +273,7 @@ class SetupTest extends IntegrationTestCase
 		$messages = function ($pluginEnabled, $mismatches = true) use ($app)
 		{
 			$controller = new DisplayController(array('base_path' => JPATH_ADMINISTRATOR.'/components/com_bfstop'),
-				new MVCFactory('Codeling\\Component\\Bfstop'), $app, $app->getInput());
+				self::componentFactory(), $app, $app->getInput());
 			$controller->showSetupBanners($pluginEnabled, $mismatches);
 			return array_map(fn ($m) => $m['type'].': '.strip_tags($m['message']), $app->getMessageQueue(true));
 		};
@@ -812,9 +806,7 @@ class SetupTest extends IntegrationTestCase
 		$posted = str_replace(array("\r", "\n"), '', html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'));
 		$this->assertSame($stored['proxyIpAddress'], $posted);
 
-		$settings = new \Codeling\Component\Bfstop\Administrator\Model\SettingsModel(array('ignore_request' => true),
-			new MVCFactory('Codeling\\Component\\Bfstop'));
-		$settings->setDatabase($this->db);
+		$settings = $this->componentModel(\Codeling\Component\Bfstop\Administrator\Model\SettingsModel::class);
 		$valid = $settings->validate(\Codeling\Component\Bfstop\Administrator\Model\SettingsModel::settingsForm(),
 			array('params' => \Codeling\Component\Bfstop\Administrator\Model\SettingsModel::paramsForForm(
 				array('proxyIpAddress' => $posted) + $stored)));
