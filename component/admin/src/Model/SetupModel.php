@@ -30,8 +30,9 @@ use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\MVC\Factory\MVCFactory;
+use Joomla\CMS\MVC\Factory\MVCFactoryServiceInterface;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
+use Joomla\CMS\User\User;
 use Joomla\Registry\Registry;
 
 /**
@@ -431,12 +432,19 @@ class SetupModel extends BaseDatabaseModel
 			SettingsModel::crossFieldErrors($params));
 	}
 
+	/**
+	 * The settings model, made by the component's factory: that gives it what
+	 * it saves with (database, dispatcher, cache, forms). The user is who
+	 * saves; on the console there is none.
+	 */
 	private function settingsModel(): SettingsModel
 	{
-		$factory = $this->getMVCFactory();
-		$model = new SettingsModel(array('ignore_request' => true),
-			$factory instanceof MVCFactory ? $factory : new MVCFactory('Codeling\\Component\\Bfstop'));
-		$model->setDatabase($this->getDatabase());
+		$app = Factory::getApplication();
+		$component = $app->bootComponent('com_bfstop');
+		assert($component instanceof MVCFactoryServiceInterface);
+		$model = $component->getMVCFactory()->createModel('Settings', 'Administrator', array('ignore_request' => true));
+		assert($model instanceof SettingsModel);
+		$model->setCurrentUser($app->getIdentity() ?? new User());
 		return $model;
 	}
 

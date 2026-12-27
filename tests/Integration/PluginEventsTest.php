@@ -185,8 +185,8 @@ class PluginEventsTest extends IntegrationTestCase
 	{
 		$app = Factory::getApplication();
 		$session = $app->getSession();
-		$session->clear(MfaGate::CheckedKey);
-		$session->clear(MfaGate::HeldKey);
+		$session->remove(MfaGate::CheckedKey);
+		$session->remove(MfaGate::HeldKey);
 		$app->loadIdentity(new User());
 		$this->db->setQuery('DELETE FROM #__user_mfa WHERE user_id='.$userId);
 		$this->db->execute();

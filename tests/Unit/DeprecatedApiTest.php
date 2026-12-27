@@ -41,6 +41,8 @@ class DeprecatedApiTest extends TestCase
 		'/application\.queue/' => '$app->getMessageQueue(true)',
 		'/^class JFormRule/' => 'namespaced ...\\Rule\\XyzRule classes',
 		'/->getQuery\(\s*true\s*\)/' => '->createQuery()',
+		'/->setQuery\(\s*\$\w+\s*,/' => '$query->setLimit($limit, $offset) before setQuery($query)',
+		'/\$session->clear\(\s*[^)\s]/' => '$session->remove()',
 		// deprecated in 6.0, removed in 8.0
 		'/Joomla\\\\CMS\\\\Http\\\\HttpFactory\b/' => 'HttpHelper::client() (the framework\'s Joomla\\Http\\HttpFactory)',
 	);

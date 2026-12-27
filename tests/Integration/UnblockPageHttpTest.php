@@ -94,9 +94,14 @@ class UnblockPageHttpTest extends IntegrationTestCase
 		}
 		$context = stream_context_create(array('http' => array('method' => $method, 'ignore_errors' => true,
 			'follow_location' => 0, 'content' => $post, 'header' => implode("\r\n", $header))));
-		$body = file_get_contents('http://127.0.0.1:'.$this->port.'/index.php?'.$query, false, $context);
+		$stream = fopen('http://127.0.0.1:'.$this->port.'/index.php?'.$query, 'r', false, $context);
+		// the response headers: $http_response_header is deprecated from PHP
+		// 8.5, and http_get_last_response_headers() is new in 8.4
+		$lines = stream_get_meta_data($stream)['wrapper_data'];
+		$body = stream_get_contents($stream);
+		fclose($stream);
 		$headers = array();
-		foreach ($http_response_header as $line)
+		foreach ($lines as $line)
 		{
 			if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m))
 			{

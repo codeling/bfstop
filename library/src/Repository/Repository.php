@@ -108,7 +108,11 @@ abstract class Repository
 	protected function prepare(QueryInterface $query, array $values = array(), $offset = 0, $limit = 0)
 	{
 		self::bindValues($query, $values);
-		$this->db->setQuery($query, $offset, $limit);
+		if ($offset > 0 || $limit > 0)
+		{
+			$query->setLimit($limit, $offset);
+		}
+		$this->db->setQuery($query);
 	}
 
 	protected function execute(QueryInterface $query, array $values = array())

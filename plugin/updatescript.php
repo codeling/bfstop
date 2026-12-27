@@ -964,8 +964,9 @@ class PlgsystembfstopInstallerScript extends InstallerScript implements Installe
 					->select($db->quoteName(array('id', 'ipaddress')))
 					->from($db->quoteName($table))
 					->where($db->quoteName('id') . ' > ' . (int) $lastId)
-					->order($db->quoteName('id') . ' ASC');
-				$db->setQuery($query, 0, 5000);
+					->order($db->quoteName('id') . ' ASC')
+					->setLimit(5000);
+				$db->setQuery($query);
 				$rows = $db->loadObjectList();
 				foreach ($rows as $row)
 				{
