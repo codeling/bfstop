@@ -104,15 +104,37 @@ class UpdateServerTest extends TestCase
 		$this->assertSame(array('8.2'), self::values($xpath, '//update/php_minimum'));
 	}
 
-	public function testTheCollectionPointsAtTheDetailsAndNamesTheNewestVersion()
+	public function testTheCollectionPointsAtTheDetailsAndNamesTheNewestVersionOfEachLine()
 	{
 		$files = updateServerFiles(array(self::release('1.5.2'), self::release('2.0.0')), self::noFetch());
 		$xpath = self::xpath($files['update.xml']);
-		$this->assertSame(array('https://bfstop.de/update-pkg.xml'),
+		$this->assertSame(array('https://bfstop.de/update-pkg.xml', 'https://bfstop.de/update-pkg.xml'),
 			self::values($xpath, '//extensionset/extension/@detailsurl'));
-		$this->assertSame(array('2.0.0'), self::values($xpath, '//extensionset/extension/@version'));
-		$this->assertSame(array('pkg_bfstop'), self::values($xpath, '//extensionset/extension/@element'));
-		$this->assertSame(array('package'), self::values($xpath, '//extensionset/extension/@type'));
+		$this->assertSame(array('2.0.0', '1.5.2'), self::values($xpath, '//extensionset/extension/@version'));
+		$this->assertSame(array('pkg_bfstop', 'pkg_bfstop'), self::values($xpath, '//extensionset/extension/@element'));
+		$this->assertSame(array('package', 'package'), self::values($xpath, '//extensionset/extension/@type'));
+	}
+
+	/**
+	 * Joomla! lists a collection's entry on a site whose version matches the
+	 * start of "targetplatformversion"; without it, on every site.
+	 */
+	#[DataProvider('joomlaVersions')]
+	public function testTheCollectionListsOnlyTheVersionOfTheSitesLine($joomla, $line)
+	{
+		$files = updateServerFiles(array(self::release('1.5.2'), self::release('2.0.0')), self::noFetch());
+		$listed = array();
+		foreach (self::xpath($files['update.xml'])->query('//extension') as $extension)
+		{
+			$platform = $extension->getAttribute('targetplatformversion');
+			$this->assertNotSame('', $platform);
+			if (preg_match('/^'.$platform.'/', $joomla))
+			{
+				$listed[] = $extension->getAttribute('version');
+			}
+		}
+		$versions = array(1 => '1.5.2', 2 => '2.0.0');
+		$this->assertSame($line === null ? array() : array($versions[$line]), $listed);
 	}
 
 	public function testBeforeTheFirstTwoRelease()

@@ -520,13 +520,6 @@ fixed here.
     setup assistant (which only the separate "Action required" message
     does).
 
-12. **`update.xml` lists 2.0.0 to every Joomla version** (`prepare h3 4.4`,
-    update server made by `package/update-server.php`): Joomla 4.4.14's
-    "Find Updates" shows 2.0.0. The collection's `<extension>` has no
-    `targetplatformversion`, which Joomla then takes as its own version.
-    Only `update-pkg.xml` is filtered: for Joomla 4.4 it gives the 1.5.2
-    download. Checklist H3 says 2.0 must not be offered.
-
 Rig-side observations (Joomla, not BFStop): the CLI installer doesn't write
 `behind_loadbalancer`, so `config:set` can't set it, and `config:set
 force_ssl=2` crashes on 6.2.0 (see "How it works").
