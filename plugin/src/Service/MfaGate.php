@@ -155,7 +155,7 @@ class MfaGate
 		{
 			if ($session->isActive() && $session->has(self::HeldKey))
 			{
-				$session->clear(self::HeldKey);
+				$session->remove(self::HeldKey);
 			}
 		}
 		catch (\Throwable $e)
@@ -191,7 +191,7 @@ class MfaGate
 				return null;
 			}
 			$held = json_decode((string) $session->get(self::HeldKey), true);
-			$session->clear(self::HeldKey);
+			$session->remove(self::HeldKey);
 		}
 		catch (\Throwable $e)
 		{

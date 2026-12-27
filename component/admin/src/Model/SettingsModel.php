@@ -26,6 +26,8 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Asset;
 use Joomla\CMS\Table\Extension;
+use Joomla\CMS\User\CurrentUserInterface;
+use Joomla\CMS\User\User;
 use Joomla\Registry\Registry;
 
 /**
@@ -181,6 +183,12 @@ class SettingsModel extends AdminModel
 	{
 		$form = Factory::getContainer()->get(FormFactoryInterface::class)
 			->createForm('com_bfstop.settings.check', array('control' => 'jform'));
+		// the user picker asks the form for it (Joomla 7 won't do without);
+		// on the console there is none
+		if ($form instanceof CurrentUserInterface)
+		{
+			$form->setCurrentUser(Factory::getApplication()->getIdentity() ?? new User());
+		}
 		$form->loadFile(dirname(__DIR__, 2).'/forms/settings.xml');
 		return $form;
 	}

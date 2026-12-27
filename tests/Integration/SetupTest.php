@@ -138,6 +138,38 @@ class SetupTest extends IntegrationTestCase
 	}
 
 	/**
+	 * The settings model which saves a step has what the component's factory
+	 * gives a model: without dispatcher, cache controller or user, Joomla 7
+	 * won't save.
+	 */
+	public function testSavingAStepUsesNothingJoomla7WontHave()
+	{
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+		$app = Factory::getApplication();
+		// as the controller and the console command make it
+		$model = $app->bootComponent('com_bfstop')->getMVCFactory()
+			->createModel('Setup', 'Administrator', array('ignore_request' => true));
+		$model->setCurrentUser($app->getIdentity());
+		$deprecations = array();
+		set_error_handler(function ($severity, $message) use (&$deprecations)
+		{
+			$deprecations[] = $message;
+			return true;
+		}, E_USER_DEPRECATED);
+		try
+		{
+			$saved = $model->confirmNoProxy(false, array(), $_SERVER);
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+
+		$this->assertTrue($saved, self::errors($model));
+		$this->assertSame(array(), array_values(array_unique(preg_grep('/Dispatcher|cache controller|must be set/i', $deprecations))));
+	}
+
+	/**
 	 * Behind a proxy, the settings are only saved after the dry run showed
 	 * the administrator's own address and they confirmed it; "no proxy"
 	 * needs their word that the site is reached directly all the same, and

@@ -113,7 +113,7 @@ class MfaLoginHttpTest extends IntegrationTestCase
 	}
 
 	/** @return array{0: int, 1: string} the status and the body */
-	private function request($query, array $post = null)
+	private function request($query, ?array $post = null)
 	{
 		curl_setopt($this->curl, CURLOPT_URL, 'http://127.0.0.1:'.$this->port.'/index.php?'.$query);
 		curl_setopt($this->curl, CURLOPT_POST, $post !== null);

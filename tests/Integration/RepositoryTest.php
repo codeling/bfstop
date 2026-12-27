@@ -159,7 +159,7 @@ class RepositoryTest extends IntegrationTestCase
 	{
 		$users = new UserRepository($this->db, $this->logger);
 		$admin = (string) $this->db->setQuery($this->db->createQuery()
-			->select($this->db->quoteName('username'))->from($this->db->quoteName('#__users'))->order('id'), 0, 1)->loadResult();
+			->select($this->db->quoteName('username'))->from($this->db->quoteName('#__users'))->order('id')->setLimit(1))->loadResult();
 		$this->assertNotSame('', $admin);
 		$logins = array_map(fn ($i) => 'nobody-'.$i, range(1, 250));
 		$logins[] = $admin;
