@@ -184,6 +184,18 @@ jobs:
       DB_HOST: 127.0.0.1
       DB_NAME: joomla
       DB_PASS: bfstop-test
+      # the site sends its mails to Mailpit, where MailHttpTest reads them
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: 1025
+      MAILPIT_URL: http://127.0.0.1:8025
+    services:
+      # pinned by its digest like the database images (see tests/ci/matrix.json;
+      # Dependabot doesn't update it here either)
+      mailpit:
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports:
+          - 1025:1025
+          - 8025:8025
     steps:
       - name: Set paths
         run: |

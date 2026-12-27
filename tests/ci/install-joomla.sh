@@ -22,6 +22,9 @@
 #   DB_HOST, DB_USER, DB_PASS, DB_NAME   database connection (database must exist)
 #   BFSTOP_PACKAGE   optional: package zip to install instead of building one
 #   BFSTOP_SETUP     optional: 0 to leave the setup of bfstop to the caller
+#   SMTP_HOST, SMTP_PORT   optional: an SMTP server without authentication to
+#                    send the site's mails to (port 1025 unless given), for
+#                    MailHttpTest (Mailpit)
 #   DOWNLOAD_CACHE   optional: directory to keep the Joomla package in between
 #                    runs, see download-joomla.sh
 set -euo pipefail
@@ -46,6 +49,12 @@ php "$JOOMLA_ROOT/installation/joomla.php" install -n \
 	--db-type="$DB_TYPE" --db-host="$DB_HOST" --db-user="$DB_USER" \
 	--db-pass="${DB_PASS:-}" --db-name="$DB_NAME" --db-prefix=jos_ \
 	--db-encryption=0 --public-folder=""
+
+if [ -n "${SMTP_HOST:-}" ]; then
+	echo "Sending mails to $SMTP_HOST:${SMTP_PORT:-1025}"
+	php "$JOOMLA_ROOT/cli/joomla.php" config:set mailer=smtp "smtphost=$SMTP_HOST" \
+		"smtpport=${SMTP_PORT:-1025}" smtpauth=false smtpsecure=none -n
+fi
 
 install_zip() {
 	echo "Installing $(basename "$1")"
