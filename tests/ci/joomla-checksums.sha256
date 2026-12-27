@@ -23,6 +23,11 @@
 #         compare with downloads.joomla.org/cms/joomla5/5-4-12
 #  6.2.2  taken from the GitHub release asset by the joomla-versions workflow;
 #         compare with downloads.joomla.org/cms/joomla6/6-2-2
+#  4.4.14, 5.0.3, 5.3.4  only for tests/proxy (versions BFStop 2 refuses): taken from the
+#         GitHub release assets; compare with downloads.joomla.org
+b5f6d227cc0c2e057517c21aa7c3b4ac3350d82da0ba8954a92d3832bdf00a2c  Joomla_4.4.14-Stable-Full_Package.tar.gz
+4aec0ac47d318fa2ef6da4849fe3b64e1afe82d0202b4f9691a6ad84a5c614f3  Joomla_5.0.3-Stable-Full_Package.tar.gz
+f2e6483e58af58be3a297ca48f74b7c56dec6085ab31ccfa9499bd0412074333  Joomla_5.3.4-Stable-Full_Package.tar.gz
 2c9dc7e6f451c83c43bbb7eb5c9348cb889ba802b72915c5bbd899f9d2de3f3d  Joomla_5.4.8-Stable-Full_Package.tar.gz
 aa72c425105cf775312f9610598b9f1c8866c7f3219a729b59d29a56ff7f76c4  Joomla_5.4.10-Stable-Full_Package.tar.gz
 0f7b5323d50dc9d92ec759d5b733c0c8b80ac2049be221ba84942d67b304a101  Joomla_5.4.11-Stable-Full_Package.tar.gz

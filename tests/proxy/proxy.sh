@@ -4,6 +4,13 @@
 # rootless podman. See README.md.
 #
 #   ./proxy.sh up <scenario>      start a scenario (installs Joomla on first use)
+#   ./proxy.sh site <joomla> [none|previous|checkout|<zip>] [--topology=..] [--db=pgsql]
+#                                 a fresh site, e.g. "site 4.4 previous", "site 6.2"
+#   ./proxy.sh prepare [<case>]   a fresh site as a case of the 2.0 test checklist
+#                                 (h1...h14) starts from; without a case: the list
+#   ./proxy.sh sef on|off         Joomla's search engine friendly URLs
+#   ./proxy.sh menu on|off        menu items for password reset and username reminder
+#   ./proxy.sh language <tag>     the administrator's language
 #   ./proxy.sh down               stop it (keeps the site and the database)
 #   ./proxy.sh reset              stop and wipe the site, the database and the CA
 #   ./proxy.sh status             containers, addresses, URLs, credentials
@@ -17,19 +24,23 @@
 #   ./proxy.sh install [checkout|previous|<zip>] [--web] [--url=<url>]
 #                                 install or update BFStop in the running site (CLI,
 #                                 or --web: uploaded in the backend through the proxy)
-#   ./proxy.sh fail <a|b> [count] [url]      failed logins of a client (default 1, http(s)://bfstop.test)
+#   ./proxy.sh fail <a|b|browser> [count] [url]  failed logins of a client (default 1,
+#                                 http(s)://bfstop.test); browser: from your browser's address
 #   ./proxy.sh unblock <address>  lift the blocks of an address (bfstop:unblock, or SQL for 1.x)
 #
 # What the first "up" (after a reset) installs: BFSTOP_INSTALL=checkout
 # (default), previous (1.5.2, verified), none, or a zip; BFSTOP_SETUP=0 leaves
 # BFStop's setup and settings alone (see README.md, "First install and update").
 #
-# Scenarios: caddy-tls lb chain spoof tcp-lb cdn blockmodes
+# Scenarios: caddy-tls lb chain spoof tcp-lb cdn blockmodes (and, without
+# checks, direct and nginx)
 set -euo pipefail
 
 # shellcheck source=lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 load_env_files
+# shellcheck source=lib/conditions.sh
+. "$RIG_DIR/lib/conditions.sh"
 
 STATE_FILE="$DATA_DIR/.scenario"
 current_scenario() { cat "$STATE_FILE" 2>/dev/null || true; }
@@ -81,6 +92,12 @@ stage() {
 wait_db() {
 	local i
 	for i in $(seq 90); do
+		if is_pgsql; then
+			# over TCP, as below
+			podman exec "$(c postgres)" pg_isready -q -h 127.0.0.1 -U postgres -d "$DB_NAME" && return 0
+			sleep 1
+			continue
+		fi
 		# over TCP: on its first start, the image initialises the database
 		# with a temporary server that only listens on the socket
 		if podman exec "$(c db)" mariadb -h 127.0.0.1 --protocol=TCP -uroot -p"$DB_ROOT_PASSWORD" \
@@ -89,7 +106,7 @@ wait_db() {
 		fi
 		sleep 1
 	done
-	podman logs --tail 30 "$(c db)" >&2
+	podman logs --tail 30 "$(c "$(is_pgsql && echo postgres || echo db)")" >&2
 	die "the database did not come up"
 }
 
@@ -129,7 +146,7 @@ init_site() {
 	echo "== Installing Joomla $JOOMLA_VERSION into $DATA_DIR/joomla, BFStop: $install (BFSTOP_SETUP=${BFSTOP_SETUP:-1})"
 	podman exec -u "$HOST_UID:$HOST_GID" -w /var/www/html \
 		-e BFSTOP_INSTALL="$install" -e BFSTOP_SETUP="${BFSTOP_SETUP:-1}" \
-		-e JOOMLA_VERSION -e DB_ROOT_PASSWORD -e DB_NAME \
+		-e RIG_DB="${RIG_DB:-mysql}" -e JOOMLA_VERSION -e DB_ROOT_PASSWORD -e DB_NAME \
 		-e ADMIN_USERNAME -e ADMIN_PASSWORD -e ADMIN_EMAIL -e USER_USERNAME -e USER_PASSWORD -e USER_EMAIL \
 		"$(c joomla1)" bash /rig/init.sh
 }
@@ -154,6 +171,15 @@ export_ca() {
 }
 
 # --- commands -----------------------------------------------------------
+
+# Joomla's options behind the proxies of a scenario
+topology_config() {
+	case "$1" in
+		direct|tcp-lb) joomla_config behind_loadbalancer=false force_ssl=0 ;;
+		caddy-tls) joomla_config behind_loadbalancer=true force_ssl=2 ;;
+		*) joomla_config behind_loadbalancer=true force_ssl=0 ;;
+	esac
+}
 
 cmd_up() {
 	local scenario="${1:?usage: proxy.sh up <scenario>}"
@@ -180,8 +206,14 @@ cmd_up() {
 	fi
 	copy_whoami
 	export_ca
-	# (the test applies the settings itself)
-	[ -n "${RIG_SKIP_SETUP:-}" ] || "$RIG_DIR/scenarios/$scenario.sh" setup
+	if [ -n "${RIG_PREPARED:-}" ]; then
+		# a site of "site" or "prepare": keep BFStop's data and settings,
+		# only Joomla's options follow the topology
+		topology_config "$scenario"
+	else
+		# (the test applies the settings itself)
+		[ -n "${RIG_SKIP_SETUP:-}" ] || "$RIG_DIR/scenarios/$scenario.sh" setup
+	fi
 	echo "== Scenario $scenario is up"
 	cmd_status_short
 }
@@ -197,11 +229,13 @@ cmd_reset() {
 	local current
 	current="$(current_scenario)"
 	compose "$current" down -v > /dev/null 2>&1 || true
-	podman volume rm -f "${COMPOSE_PROJECT_NAME}_db-data" > /dev/null 2>&1 || true
+	podman volume rm -f "${COMPOSE_PROJECT_NAME}_db-data" "${COMPOSE_PROJECT_NAME}_pg-data" > /dev/null 2>&1 || true
 	# podman unshare: files a container created under another UID of your
 	# user namespace (e.g. the database's) can be removed without sudo
 	podman unshare rm -rf "$DATA_DIR/joomla" "$DATA_DIR/joomla2" "$DATA_DIR/caddy" "$DATA_DIR/ca" \
-		"$DATA_DIR/src" "$DATA_DIR/rig" "$STATE_FILE"
+		"$DATA_DIR/src" "$DATA_DIR/rig" "$STATE_FILE" "$DATA_DIR/.site"
+	# the next site takes .env's versions and MariaDB again
+	unset RIG_DB RIG_PREPARED
 	echo "Reset: site, database and CA removed (the download cache in $DATA_DIR/cache is kept)."
 }
 
@@ -212,6 +246,7 @@ cmd_status_short() {
 
 cmd_status() {
 	echo "Scenario: $(current_scenario || true)"
+	echo "Site:     Joomla $JOOMLA_VERSION, ${RIG_DB:-mysql}${RIG_PREPARED:+, made by '$RIG_PREPARED'}"
 	echo "Data:     $DATA_DIR"
 	echo "BFStop:   $(bfstop_version 2> /dev/null || true) (checkout: $(checkout_version))"
 	echo "Network:  ${COMPOSE_PROJECT_NAME}_rig ($SUBNET)"
@@ -284,7 +319,7 @@ cmd_logs() {
 cmd_blocks() {
 	echo "== Blocks (jos_bfstop_bannedip, with lifted ones from jos_bfstop_unblock)"
 	# b.*: 1.x's table has fewer columns
-	sql_table "SELECT b.*, IF(u.block_id IS NULL, '', 'lifted') AS unblocked FROM jos_bfstop_bannedip b
+	sql_table "SELECT b.*, CASE WHEN u.block_id IS NULL THEN '' ELSE 'lifted' END AS unblocked FROM jos_bfstop_bannedip b
 		LEFT JOIN jos_bfstop_unblock u ON u.block_id = b.id ORDER BY b.id"
 	echo "== Failed logins (jos_bfstop_failedlogin, newest 30)"
 	sql_table "SELECT * FROM (SELECT id, ipaddress, username, logtime, origin, handled FROM jos_bfstop_failedlogin
@@ -331,7 +366,7 @@ cmd_install() {
 		jcli extension:install --path="$package" -n
 	fi
 	echo "== Now: BFStop $(bfstop_version)"
-	sql_table "SELECT type, folder, element, enabled, JSON_UNQUOTE(JSON_EXTRACT(manifest_cache, '\$.version')) AS version
+	sql_table "SELECT type, folder, element, enabled, $(sql_manifest_version) AS version
 		FROM jos_extensions WHERE element IN ('bfstop', 'com_bfstop', 'pkg_bfstop', 'lib_bfstop') ORDER BY type, folder"
 	if jcli list 2> /dev/null | grep -q 'bfstop:status'; then
 		jcli bfstop:status || true
@@ -353,15 +388,21 @@ cmd_unblock() {
 }
 
 cmd_fail() {
-	local which="${1:?usage: proxy.sh fail <a|b> [count] [url]}" count="${2:-1}" url="${3:-}"
+	local which="${1:?usage: proxy.sh fail <a|b|browser> [count] [url]}" count="${2:-1}" url="${3:-}" via=()
 	[ -n "$url" ] || url="$(front_url)"
+	# through the forward proxy: the address of your browser
+	if [ "$which" = "browser" ]; then
+		which=a
+		via=(-x http://browser:3128)
+	fi
 	# shellcheck disable=SC2046
-	failed_logins "$which" "$url" "$count" $(cacert)
+	failed_logins "$which" "$url" "$count" "${via[@]}" $(cacert)
 }
 
 cmd_test() {
 	local what="${1:?usage: proxy.sh test <scenario|all>}" list scenario failed=""
 	if [ "$what" = "all" ]; then list="$SCENARIOS"; else list="$what"; fi
+	[ -z "${RIG_PREPARED:-}" ] || die "the site was made by '$RIG_PREPARED', the tests would overwrite it: ./proxy.sh reset first"
 	for scenario in $list; do
 		if [ ! -x "$RIG_DIR/scenarios/$scenario.sh" ]; then
 			echo "== $scenario: not implemented yet, skipped"
@@ -407,6 +448,11 @@ main() {
 	shift || true
 	case "$command" in
 		up) cmd_up "$@" ;;
+		site) cmd_site "$@" ;;
+		prepare) cmd_prepare "$@" ;;
+		sef) cmd_sef "$@" ;;
+		menu) cmd_menu "$@" ;;
+		language) cmd_language "$@" ;;
 		down) cmd_down ;;
 		reset) cmd_reset ;;
 		status) cmd_status ;;

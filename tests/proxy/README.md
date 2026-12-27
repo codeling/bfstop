@@ -56,6 +56,10 @@ Commands of `proxy.sh`:
 
 | Command | What it does |
 |---|---|
+| `site <joomla> [package] [options]` | **Wipes the site** and makes a new one: Joomla 4.4, 5.0, 5.3, 5.4, 6.1, 6.2 (or a full version) with `none` (default), `previous` (1.5.2), `checkout` or a zip. `--topology=<scenario>` (default `direct`), `--db=pgsql`, `--no-setup`. |
+| `prepare [<case> ...]` | **Wipes the site** and sets up the initial conditions of a case of the 2.0 test checklist. Without a case: the list. See "The 2.0 test checklist". |
+| `sef on\|off`, `menu on\|off` | Joomla's search engine friendly URLs; menu items for the password reset and the username reminder. |
+| `language <tag>` | The administrator's language (installed by `prepare h13`). |
 | `up <scenario>` | Builds the images if needed and stops the running scenario. Starts `compose.yml` + `scenarios/<scenario>.yml`, installs Joomla and BFStop on the first run, and applies the scenario's settings (`scenarios/<scenario>.sh setup`). |
 | `down` | Stops the scenario's containers. The site (in `DATA_DIR`) and the database (volume `<project>_db-data`) stay. |
 | `reset` | `down`, and removes the database volume, the Joomla root, Caddy's CA and the staged copies. The download cache stays. |
@@ -68,8 +72,49 @@ Commands of `proxy.sh`:
 | `build` | Rebuilds the rig's two images, e.g. after changing `images/`. |
 | `cli <args>` | `php cli/joomla.php <args>` on joomla1, e.g. `./proxy.sh cli bfstop:status`. |
 | `install [checkout\|previous\|<zip>] [--web] [--url=<url>]` | Installs or updates BFStop in the running site: with `extension:install` on joomla1, or with `--web` uploaded in the backend as client-a, through the scenario's front proxy. Prints the versions, which extensions are enabled and `bfstop:status`. See "First install and update". |
-| `fail <a\|b> [count] [url]` | Failed logins of a client: 1 by default, against the front proxy by default. |
+| `fail <a\|b\|browser> [count] [url]` | Failed logins of a client: 1 by default, against the front proxy by default. `browser`: from the address of your browser (through the forward proxy). |
 | `unblock <address>` | Lifts the blocks of an address: `bfstop:unblock` on 2.x, or for 1.x the SQL from BFStop's README. |
+
+## The 2.0 test checklist
+
+The initial conditions for the manual tests of
+[issue #250](https://github.com/codeling/bfstop/issues/250), section 3.
+Each `prepare` takes a few minutes, wipes the site, and ends with the next
+steps to do by hand. It doesn't run the tests.
+
+    ./proxy.sh prepare                  # the list of cases and options
+    ./proxy.sh prepare h3 4.4           # Joomla 4.4 with 1.5.2
+    ./proxy.sh prepare h6 --sef=off     # 2.0, blocked browser, mail
+    ./proxy.sh site 6.2                 # just Joomla 6.2, without BFStop
+    ./proxy.sh site 5.4 checkout        # Joomla 5.4 with 2.0
+
+| Case | Initial condition |
+|---|---|
+| h1 | 1.5.2 with data; settings `unsaved`, `noblock`, `htaccess` or `delays` |
+| h2 | 1.5.2 with 1,000,000 failed logins (`--rows`, `--time-limit`) |
+| h3 | 1.5.2 on Joomla 4.4, 5.0, 5.3, 5.4 or 6.2, with a local update server offering 2.0.0 (`--live-updates`: the real one) |
+| h4 | 1.5.2 behind `caddy-tls`, `chain`, `cdn` or `lb` |
+| h5 | 2.0 with non-default settings and some entries |
+| h6 | 2.0, mail, your browser's address blocked; `--sef`, `--menu` |
+| h7 | 2.0 and mail: `unblock` (unblock mails on) or `proxy-warning` (behind Caddy, no proxy settings) |
+| h8 | 2.0 "Login Only", `--protect`, the API's basic authentication, TOTP for the frontend user |
+| h9 | 2.0 blocking with `.htaccess` (`apache`) or nginx's deny file (`nginx`), 5 minute blocks |
+| h10 | 2.0 with your GeoLite2 database (`--mmdb=FILE`) |
+| h11 | 2.0 with data and a log, to uninstall |
+| h12 | PostgreSQL, Joomla without BFStop |
+| h13 | All of BFStop's languages (needs the internet), then 2.0 with the assistant pending or 1.5.2 |
+| h14 | 2.0 with old data and the maintenance task due, for the `lazy` scheduler or `cron` |
+
+For release step 6.4, run h3 with each Joomla version.
+
+Notes:
+
+- Mail goes to the service `mail` (Mailpit): http://127.0.0.1:8025/.
+- After `site` or `prepare`, `up <scenario>` keeps BFStop's data and
+  settings and only changes the topology and Joomla's "Behind Load
+  Balancer" and `force_ssl`. `test` refuses such a site: `reset` first.
+- A real reverse proxy, Cloudflare and your own site's data (h1, h4, h14)
+  can only be tested on a real site.
 
 ## Topology
 
@@ -80,10 +125,13 @@ BFStop sees different, predictable client addresses.
 | Service | Address | What it is |
 |---|---|---|
 | db | .5 | MariaDB 11.4.13 |
+| postgres | .6 | PostgreSQL 17.12, only for a site with `--db=pgsql` |
+| mail | .7 | Mailpit 1.35.1: catches the site's mail |
 | caddy | .10 | Caddy 2.11.9: TLS with `tls internal` (Caddy's own CA) |
 | haproxy | .11 | HAProxy 3.4.8 in HTTP mode, `option forwardfor` |
 | haproxy-tcp | .12 | HAProxy 3.4.8 in TCP mode: port 80 plain, port 81 with the PROXY protocol |
 | cdn-sim | .13 | nginx 1.31.10 forwarding like Cloudflare: sets `CF-Connecting-IP`, appends to `X-Forwarded-For` |
+| nginx | .14 | nginx 1.31.10 including BFStop's deny file (topology nginx) |
 | joomla1 | .21 | Joomla 6.2.0, PHP 8.5, Apache (the newest pair of `tests/ci/matrix.json`) |
 | joomla2 | .22 | the second node (scenarios lb and blockmodes) |
 | client-a | .101 | Alpine 3.24.4 with curl. Tests run in it with `podman exec`. |
@@ -145,9 +193,10 @@ database, so both nodes accept the same session.
 | `cdn` | client → cdn-sim → joomla1. BFStop: cdn-sim trusted, header CF-Connecting-IP. | BFStop records the client. A forged CF-Connecting-IP is overwritten by the CDN, and ignored when sent directly to a node. |
 | `blockmodes` | caddy-tls and lb again, blocking through `.htaccess`. joomla2 first with shared, then with separate files. | What the web server enforces (a static file, `README.txt`) against what BFStop's PHP check enforces (the site). Shared and separate files per node. Lifting a block on one node. The proxy's address in `.htaccess`. |
 
-Not done (yet): a php-fpm + nginx node for the nginx deny file
-(`nginxDenyFile`), and a PostgreSQL override. Both would need changes to the
-installation and the `sql` helper, so they weren't cheap.
+Two more topologies have no checks, only `up`: `direct` (no proxy) and
+`nginx` (nginx in front, including the deny file).
+
+Not done (yet): a php-fpm + nginx node.
 
 ## Rootless podman: what to know
 
@@ -470,6 +519,13 @@ fixed here.
     "Components → Brute Force Stop Administration", and doesn't mention the
     setup assistant (which only the separate "Action required" message
     does).
+
+12. **`update.xml` lists 2.0.0 to every Joomla version** (`prepare h3 4.4`,
+    update server made by `package/update-server.php`): Joomla 4.4.14's
+    "Find Updates" shows 2.0.0. The collection's `<extension>` has no
+    `targetplatformversion`, which Joomla then takes as its own version.
+    Only `update-pkg.xml` is filtered: for Joomla 4.4 it gives the 1.5.2
+    download. Checklist H3 says 2.0 must not be offered.
 
 Rig-side observations (Joomla, not BFStop): the CLI installer doesn't write
 `behind_loadbalancer`, so `config:set` can't set it, and `config:set
