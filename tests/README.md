@@ -7,8 +7,8 @@
   to Joomla events as on a live site (failed logins, requests from blocked
   addresses). Skipped if `JOOMLA_ROOT` is not set.
 
-Three integration tests, `UnblockPageHttpTest`, `ParallelLoginHttpTest` and
-`MfaLoginHttpTest`, make real HTTP requests to PHP's built-in web server
+Four integration tests, `UnblockPageHttpTest`, `ParallelLoginHttpTest`,
+`MailHttpTest` and `MfaLoginHttpTest`, make real HTTP requests to PHP's built-in web server
 running the Joomla site (the status and headers of a response can't be seen
 from a CLI process, logins sent at the same time need a server with several
 workers, and a login with a second factor takes several requests of one
@@ -16,6 +16,16 @@ session; `ParallelLoginHttpTest` needs the curl extension): they test the plugin
 in the site, so after changing them, copy them there first
 (`plugin/deploy.sh <joomla dir>` and `component/deploy.sh <joomla dir>`, or run
 `tests/ci/install-joomla.sh` again).
+
+`Integration/MailHttpTest.php` checks the mails as they leave the site: the
+site sends them by SMTP to [Mailpit](https://mailpit.axllent.org), and the
+test reads them from Mailpit's API after a burst of failed logins with a
+forged `Host` header. One mail about the block, no address taken from the
+request, and an unblock link only with `$live_site`. CI runs Mailpit next to
+the database. To run it locally, start `mailpit`, set up the site with
+`SMTP_HOST=127.0.0.1` (port 1025 unless `SMTP_PORT` says otherwise) and run
+the tests with `MAILPIT_URL=http://127.0.0.1:8025`. Skipped if `MAILPIT_URL`
+is not set; the test empties that mailbox.
 
 The classes under test are always loaded from this checkout (`library/`,
 `plugin/`, `component/`), not from the copies installed into the Joomla site, so
