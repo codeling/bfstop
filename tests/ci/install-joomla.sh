@@ -16,7 +16,7 @@
 # which has no such command, see upgrade-test.sh).
 #
 # Environment:
-#   JOOMLA_VERSION   Joomla version to download, e.g. 5.4.8
+#   JOOMLA_VERSION   Joomla version to download, e.g. 5.4.12
 #   JOOMLA_ROOT      directory to set up the site in
 #   DB_TYPE          mysqli or pgsql
 #   DB_HOST, DB_USER, DB_PASS, DB_NAME   database connection (database must exist)

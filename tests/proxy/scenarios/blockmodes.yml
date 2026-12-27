@@ -22,7 +22,7 @@ services:
       - joomla1
 
   joomla2:
-    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.0}
+    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.2}
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-joomla2
     hostname: joomla2
     userns_mode: keep-id

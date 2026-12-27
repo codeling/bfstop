@@ -88,7 +88,7 @@ services:
         ipv4_address: ${RIG_NET:-172.31.77}.103
 
   joomla1:
-    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.0}
+    image: localhost/bfstop-proxy-joomla:${JOOMLA_VERSION:-6.2.2}
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-joomla1
     hostname: joomla1
     # keep-id: your UID is the same number inside the container, and Apache

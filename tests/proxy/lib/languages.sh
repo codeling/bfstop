@@ -14,8 +14,8 @@ for tag in "$@"; do
 	details="$(echo "$list" | grep -F "element=\"pkg_$tag\"" | grep -oE 'detailsurl="[^"]*"' | head -n 1 | cut -d'"' -f2 || true)"
 	url=""
 	if [ -n "$details" ]; then
-		# the newest version is the last one listed
-		url="$(curl -fsSL "$details" | grep -oE '<downloadurl[^>]*>[^<]*' | sed 's/.*>//' | tail -n 1 || true)"
+		# the newest version is the first one listed
+		url="$(curl -fsSL "$details" | grep -oE '<downloadurl[^>]*>[^<]*' | sed 's/.*>//; s/&amp;/\&/g' | head -n 1 || true)"
 	fi
 	if [ -n "$url" ] && php cli/joomla.php extension:install --url="$url" -n > /dev/null; then
 		echo "language $tag installed"

@@ -1,7 +1,7 @@
 # A Joomla node: PHP, Apache and the PHP extensions of the official image,
 # without its entrypoint (which would install Joomla on its own) - the rig
 # installs Joomla from the verified release download, see lib/init.sh.
-ARG JOOMLA_IMAGE=docker.io/library/joomla:6.2.0-php8.5-apache
+ARG JOOMLA_IMAGE=docker.io/library/joomla:6.2.2-php8.5-apache
 FROM ${JOOMLA_IMAGE}
 # zip: package/build.sh builds the BFStop package with it
 RUN apt-get update && apt-get install -y --no-install-recommends zip && rm -rf /var/lib/apt/lists/*

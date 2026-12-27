@@ -132,7 +132,7 @@ BFStop sees different, predictable client addresses.
 | haproxy-tcp | .12 | HAProxy 3.4.8 in TCP mode: port 80 plain, port 81 with the PROXY protocol |
 | cdn-sim | .13 | nginx 1.31.10 forwarding like Cloudflare: sets `CF-Connecting-IP`, appends to `X-Forwarded-For` |
 | nginx | .14 | nginx 1.31.10 including BFStop's deny file (topology nginx) |
-| joomla1 | .21 | Joomla 6.2.0, PHP 8.5, Apache (the newest pair of `tests/ci/matrix.json`) |
+| joomla1 | .21 | Joomla 6.2.2, PHP 8.5, Apache (the newest pair of `tests/ci/matrix.json`) |
 | joomla2 | .22 | the second node (scenarios lb and blockmodes) |
 | client-a | .101 | Alpine 3.24.4 with curl. Tests run in it with `podman exec`. |
 | client-b | .102 | the same: the "other visitor" who must not be affected |
@@ -141,7 +141,7 @@ BFStop sees different, predictable client addresses.
 The scenario's front proxy has the network alias `bfstop.test`. The nodes are
 reachable as `joomla1` and `joomla2`, and the proxies by their service names.
 
-The Joomla image is `docker.io/library/joomla:6.2.0-php8.5-apache` with its
+The Joomla image is `docker.io/library/joomla:6.2.2-php8.5-apache` with its
 entrypoint removed. Joomla itself is installed from the verified release
 download, not from the image. Two changes to the image matter:
 
@@ -360,7 +360,7 @@ Examples (all run in the VM this rig was built in, on Joomla 6.2.0):
 
 The CI upgrade test runs on Joomla 5 only. 1.5.2 installs and works on
 Joomla 6.2.0 in the rig. To use Joomla 5 as CI does, set
-`JOOMLA_VERSION=5.4.10` and `JOOMLA_IMAGE=docker.io/library/joomla:5.4.10-php8.2-apache`
+`JOOMLA_VERSION=5.4.12` and `JOOMLA_IMAGE=docker.io/library/joomla:5.4.12-php8.2-apache`
 in `.env`, then `reset` (I haven't run that combination in the rig).
 
 ## Adding a scenario
