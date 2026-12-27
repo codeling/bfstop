@@ -31,14 +31,20 @@ if [ ! -f index.php ]; then
 fi
 
 if [ ! -f configuration.php ]; then
-	echo "Installing Joomla $JOOMLA_VERSION (mysqli on db)"
+	db=(--db-type=mysqli --db-host=db --db-user=root)
+	if [ "${RIG_DB:-mysql}" = "pgsql" ]; then
+		db=(--db-type=pgsql --db-host=postgres --db-user=postgres)
+	fi
+	# Joomla 4 has no public folder
+	public=(--public-folder="")
+	case "$JOOMLA_VERSION" in 4.*) public=() ;; esac
+	echo "Installing Joomla $JOOMLA_VERSION (${db[*]})"
 	php installation/joomla.php install -n \
 		--site-name="BFStop proxy rig" \
 		--admin-user="Rig Admin" --admin-username="$ADMIN_USERNAME" \
 		--admin-password="$ADMIN_PASSWORD" --admin-email="$ADMIN_EMAIL" \
-		--db-type=mysqli --db-host=db --db-user=root \
-		--db-pass="$DB_ROOT_PASSWORD" --db-name="$DB_NAME" --db-prefix=jos_ \
-		--db-encryption=0 --public-folder=""
+		"${db[@]}" --db-pass="$DB_ROOT_PASSWORD" --db-name="$DB_NAME" --db-prefix=jos_ \
+		--db-encryption=0 "${public[@]}"
 fi
 
 if ! php cli/joomla.php user:list 2>/dev/null | grep -q " $USER_USERNAME "; then

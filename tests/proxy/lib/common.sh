@@ -4,6 +4,7 @@
 RIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(cd "$RIG_DIR/../.." && pwd)"
 SCENARIOS="caddy-tls lb chain spoof tcp-lb cdn blockmodes"
+SITE_KEYS="JOOMLA_VERSION JOOMLA_IMAGE RIG_DB RIG_PREPARED BFSTOP_SETUP"
 
 die() { echo "proxy.sh: $*" >&2; exit 1; }
 
@@ -15,6 +16,11 @@ die() { echo "proxy.sh: $*" >&2; exit 1; }
 load_env_files() {
 	[ -f "$RIG_DIR/.env" ] || cp "$RIG_DIR/.env.example" "$RIG_DIR/.env"
 	local file line key value
+	# which of the site's settings come from the environment
+	local from_env=" "
+	for key in $SITE_KEYS; do
+		[ -z "${!key+x}" ] || from_env="$from_env$key "
+	done
 	for file in "$RIG_DIR/.env" "$RIG_DIR/.env.example"; do
 		while IFS= read -r line || [ -n "$line" ]; do
 			case "$line" in ''|'#'*) continue ;; esac
@@ -29,6 +35,14 @@ load_env_files() {
 	case "$DATA_DIR" in /*) ;; *) DATA_DIR="$RIG_DIR/${DATA_DIR#./}" ;; esac
 	mkdir -p "$DATA_DIR"
 	DATA_DIR="$(cd "$DATA_DIR" && pwd -P)"
+	# the site which "site" or "prepare" made: its versions and database win
+	# over .env, until "reset" (a variable of the environment wins over both)
+	if [ -f "$DATA_DIR/.site" ]; then
+		while IFS='=' read -r key value; do
+			case "$from_env" in *" $key "*) continue ;; esac
+			case " $SITE_KEYS " in *" $key "*) export "$key=$value" ;; esac
+		done < "$DATA_DIR/.site"
+	fi
 	HOST_UID="$(id -u)"
 	HOST_GID="$(id -g)"
 	export DATA_DIR HOST_UID HOST_GID
@@ -57,8 +71,11 @@ compose() {
 	shift
 	local files=(-f "$RIG_DIR/compose.yml")
 	[ -n "$scenario" ] && files+=(-f "$RIG_DIR/scenarios/$scenario.yml")
+	[ "${RIG_DB:-}" = "pgsql" ] && files+=(-f "$RIG_DIR/compose-postgres.yml")
+	# every variable is exported by load_env_files; podman-compose 1.0 would
+	# let .env win over them (and so over the Joomla version of "site")
 	# shellcheck disable=SC2046
-	(cd "$RIG_DIR" && $(compose_cmd) -p "$COMPOSE_PROJECT_NAME" "${files[@]}" "$@")
+	(cd "$RIG_DIR" && $(compose_cmd) --env-file /dev/null -p "$COMPOSE_PROJECT_NAME" "${files[@]}" "$@")
 }
 
 running() { [ "$(podman inspect -f '{{.State.Running}}' "$(c "$1")" 2>/dev/null)" = "true" ]; }
@@ -75,8 +92,29 @@ jcli() { jexec php cli/joomla.php "$@"; }
 
 # SQL on the site's database: sql "SELECT ..." (tab-separated, no headers),
 # sql_table "SELECT ..." (a table with headers)
-sql() { podman exec -i "$(c db)" mariadb -uroot -p"$DB_ROOT_PASSWORD" -N -B "$DB_NAME" -e "$1"; }
-sql_table() { podman exec -i "$(c db)" mariadb -uroot -p"$DB_ROOT_PASSWORD" -t "$DB_NAME" -e "$1"; }
+is_pgsql() { [ "${RIG_DB:-}" = "pgsql" ]; }
+sql() {
+	if is_pgsql; then
+		podman exec -i "$(c postgres)" psql -U postgres -d "$DB_NAME" -q -t -A -F $'\t' -v ON_ERROR_STOP=1 -c "$1"
+	else
+		podman exec -i "$(c db)" mariadb -uroot -p"$DB_ROOT_PASSWORD" -N -B "$DB_NAME" -e "$1"
+	fi
+}
+sql_table() {
+	if is_pgsql; then
+		podman exec -i "$(c postgres)" psql -U postgres -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "$1"
+	else
+		podman exec -i "$(c db)" mariadb -uroot -p"$DB_ROOT_PASSWORD" -t "$DB_NAME" -e "$1"
+	fi
+}
+# the version in an extension's manifest_cache, as SQL
+sql_manifest_version() {
+	if is_pgsql; then
+		echo "manifest_cache::json->>'version'"
+	else
+		echo "JSON_UNQUOTE(JSON_EXTRACT(manifest_cache, '\$.version'))"
+	fi
+}
 
 # curl in a client container: on_client a -sS https://bfstop.test/
 on_client() {
@@ -200,7 +238,7 @@ apply_settings_1x() {
 
 # the version of the installed BFStop package (empty: none), and of the checkout
 bfstop_version() {
-	sql "SELECT JSON_UNQUOTE(JSON_EXTRACT(manifest_cache, '\$.version')) FROM jos_extensions
+	sql "SELECT $(sql_manifest_version) FROM jos_extensions
 		WHERE type = 'package' AND element = 'pkg_bfstop'" 2> /dev/null || true
 }
 checkout_version() { sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$REPO_DIR/package/pkg_bfstop.xml" | head -n 1; }
@@ -233,7 +271,7 @@ joomla_config() {
 			value="${option#*=}"
 			[[ "$value" =~ ^(true|false|[0-9]+)$ ]] || value="'$value'"
 			if grep -q "public \$$key = " "$file"; then
-				sed -i "s/^\(\tpublic \$$key = \).*;\$/\1$value;/" "$file"
+				sed -i "s|^\(\tpublic \$$key = \).*;\$|\1$value;|" "$file"
 			else
 				sed -i "\$s/^}\$/\tpublic \$$key = $value;\n}/" "$file"
 			fi

@@ -171,7 +171,7 @@ directory (CI does so); a package found there is used again only if its SHA-256
 still matches. **Everything in that database will be overwritten.** For example,
 with PostgreSQL:
 
-    export JOOMLA_VERSION=5.4.10 JOOMLA_ROOT=/tmp/bfstop-joomla \
+    export JOOMLA_VERSION=5.4.12 JOOMLA_ROOT=/tmp/bfstop-joomla \
         DB_TYPE=pgsql DB_HOST=127.0.0.1 DB_USER=postgres DB_PASS=secret DB_NAME=bfstop_test
     tests/ci/install-joomla.sh
     phpunit -c tests/phpunit.xml.dist
@@ -184,7 +184,7 @@ The update test needs an empty MySQL/MariaDB database and a directory without
 a Joomla site in it, and the package to update to:
 
     package/build.sh
-    export JOOMLA_VERSION=5.4.10 JOOMLA_ROOT=/tmp/bfstop-upgrade \
+    export JOOMLA_VERSION=5.4.12 JOOMLA_ROOT=/tmp/bfstop-upgrade \
         BFSTOP_PACKAGE=build/pkg_bfstop-$(php tests/lint/check-versions.php --print-version).zip \
         DB_TYPE=mysqli DB_HOST=127.0.0.1 DB_USER=root DB_PASS=secret DB_NAME=bfstop_upgrade
     tests/ci/upgrade-test.sh

@@ -1,0 +1,17 @@
+# Added to compose.yml for a site on PostgreSQL (proxy.sh site/prepare with
+# --db=pgsql, e.g. "prepare h12").
+volumes:
+  pg-data:
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17.12-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-postgres
+    environment:
+      POSTGRES_PASSWORD: ${DB_ROOT_PASSWORD:-rig-db-root-password}
+      POSTGRES_DB: ${DB_NAME:-bfstop}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.6

@@ -1,0 +1,21 @@
+# Topology nginx: client -> nginx (bfstop.test) -> joomla1. nginx includes the
+# deny file BFStop writes (setting "nginxDenyFile"), and reloads when it
+# changes. For the checklist case h9.
+services:
+  nginx:
+    image: docker.io/library/nginx:1.31.10-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-nginx
+    command: ["sh", "/rig-config/nginx-run.sh"]
+    volumes:
+      - ${DATA_DIR:-./data}/rig/config/nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ${DATA_DIR:-./data}/rig/config/nginx-run.sh:/rig-config/nginx-run.sh:ro,z
+      - ${DATA_DIR:-./data}/joomla:/var/www/html:ro,z
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    networks:
+      rig:
+        ipv4_address: ${RIG_NET:-172.31.77}.14
+        aliases:
+          - bfstop.test
+    depends_on:
+      - joomla1

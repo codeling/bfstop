@@ -233,22 +233,31 @@ function updateServerDetailsXml(array $newest, callable $fetch)
 }
 
 /**
- * @param string $version the newest release
+ * The collection has an entry for each line, with the Joomla! versions of the
+ * line: without "targetplatformversion", Joomla! lists the entry's version on
+ * every site, also where update-pkg.xml has no such update for it.
+ *
+ * @param array[] $newest updateServerNewestPerLine()
  * @return string update.xml
  */
-function updateServerCollectionXml($version)
+function updateServerCollectionXml(array $newest)
 {
+	$lines = updateServerLines();
 	$doc = new DOMDocument('1.0', 'UTF-8');
 	$doc->formatOutput = true;
 	$set = $doc->appendChild($doc->createElement('extensionset'));
 	$set->setAttribute('name', UpdateServerPackageName);
 	$set->setAttribute('description', UpdateServerPackageName);
-	$extension = $set->appendChild($doc->createElement('extension'));
-	$extension->setAttribute('name', UpdateServerPackageName);
-	$extension->setAttribute('element', 'pkg_bfstop');
-	$extension->setAttribute('type', 'package');
-	$extension->setAttribute('version', $version);
-	$extension->setAttribute('detailsurl', UpdateServerDetailsUrl);
+	foreach ($newest as $major => $release)
+	{
+		$extension = $set->appendChild($doc->createElement('extension'));
+		$extension->setAttribute('name', UpdateServerPackageName);
+		$extension->setAttribute('element', 'pkg_bfstop');
+		$extension->setAttribute('type', 'package');
+		$extension->setAttribute('version', $release['version']);
+		$extension->setAttribute('targetplatformversion', $lines[$major]['targetplatform']);
+		$extension->setAttribute('detailsurl', UpdateServerDetailsUrl);
+	}
 	return $doc->saveXML();
 }
 
@@ -267,7 +276,7 @@ function updateServerFiles(array $releases, callable $fetch)
 	}
 	$newest = updateServerNewestPerLine($stable);
 	return array(
-		'update.xml' => updateServerCollectionXml($stable[0]['version']),
+		'update.xml' => updateServerCollectionXml($newest),
 		'update-pkg.xml' => updateServerDetailsXml($newest, $fetch),
 	);
 }

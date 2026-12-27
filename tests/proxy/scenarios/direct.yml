@@ -1,0 +1,10 @@
+# Topology direct: no proxy. client -> joomla1, also as http://bfstop.test;
+# for the checklist cases of proxy.sh "prepare".
+services:
+  joomla1:
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    networks:
+      rig:
+        aliases:
+          - bfstop.test

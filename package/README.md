@@ -80,7 +80,9 @@ installed extensions ask for new versions, which `update-server.php` writes
 from the releases on GitHub (`gh api repos/codeling/bfstop/releases`):
 
 - `update.xml`, the collection (the manifests of the plugins, the component and
-  the package point at it), which points at
+  the package point at it), with one entry per version line, limited to that
+  line's Joomla! versions (`targetplatformversion`; without it, Joomla! lists
+  an update on every version), which points at
 - `update-pkg.xml`, with one update per version line: the newest published
   release of 1.x for Joomla! 4 and 5.0-5.3, of 2.x for Joomla! 5.4 and 6 (its
   `targetplatform` and `php_minimum`). Drafts and pre-releases (test releases)
