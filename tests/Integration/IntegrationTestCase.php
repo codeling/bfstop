@@ -13,6 +13,10 @@ use Codeling\Library\Bfstop\Service\MaintenanceSchedule;
 use Codeling\Library\Bfstop\Helper\LoggerHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
+use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
+use Joomla\CMS\User\CurrentUserInterface;
+use Joomla\CMS\User\User;
+use Joomla\CMS\User\UserFactoryInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -187,4 +191,34 @@ abstract class IntegrationTestCase extends TestCase
 	{
 		(new \ReflectionProperty(\Joomla\CMS\Component\ComponentHelper::class, 'components'))->setValue(null, array());
 	}
+	/**
+	 * The component's MVC factory, as the site makes it: what it creates has
+	 * what Joomla gives it (database, dispatcher, cache, ...).
+	 */
+	protected static function componentFactory(): MVCFactoryInterface
+	{
+		return Factory::getApplication()->bootComponent('com_bfstop')->getMVCFactory();
+	}
+
+	/**
+	 * The component's model of the class $class, with the test's database
+	 * and, as from a controller, the current user.
+	 */
+	protected function componentModel(string $class)
+	{
+		$model = self::componentFactory()->createModel(substr(strrchr($class, '\\'), 1, -strlen('Model')),
+			str_contains($class, '\\Site\\') ? 'Site' : 'Administrator');
+		$model->setDatabase($this->db);
+		if ($model instanceof CurrentUserInterface)
+		{
+			$model->setCurrentUser(Factory::getApplication()->getIdentity() ?? new User());
+		}
+		return $model;
+	}
+
+	protected static function userById($id): User
+	{
+		return Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $id);
+	}
+
 }

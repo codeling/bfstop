@@ -216,7 +216,7 @@ class PluginEventsTest extends IntegrationTestCase
 				'a correct password alone forgets the failed logins');
 
 			// the requests after it, while Joomla asks for the second factor
-			$app->loadIdentity(User::getInstance($userId));
+			$app->loadIdentity(self::userById($userId));
 			$this->dispatch('onAfterDispatch', array());
 			$this->assertSame(0, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_knownip'));
 			$this->assertSame(2, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_failedlogin WHERE handled=0'));
@@ -243,7 +243,7 @@ class PluginEventsTest extends IntegrationTestCase
 		{
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.52';
 			$this->dispatch('onUserLogin', array(array('username' => 'Admin'), array()));
-			$app->loadIdentity(User::getInstance($userId));
+			$app->loadIdentity(self::userById($userId));
 			$app->getSession()->set(MfaGate::CheckedKey, 1);
 			$this->dispatch('onAfterDispatch', array());
 			$this->assertSame(1, (int) $this->queryValue("SELECT COUNT(*) FROM #__bfstop_knownip WHERE ipaddress='203.0.113.52'"));
@@ -299,7 +299,7 @@ class PluginEventsTest extends IntegrationTestCase
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.54';
 			$app->getSession()->set(MfaGate::HeldKey, json_encode(array('username' => 'Admin', 'email' => '',
 				'time' => time() - MfaGate::MaxAgeSeconds - 60)));
-			$app->loadIdentity(User::getInstance($userId));
+			$app->loadIdentity(self::userById($userId));
 			$app->getSession()->set(MfaGate::CheckedKey, 1);
 			$this->dispatch('onAfterDispatch', array());
 			$this->assertSame(0, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_knownip'));
@@ -338,7 +338,7 @@ class PluginEventsTest extends IntegrationTestCase
 	/** logs the user in, as far as Joomla's identity goes: what a request after the password has */
 	private function loginIdentity($username)
 	{
-		$user = User::getInstance((int) $this->queryValue("SELECT id FROM #__users WHERE username='".$username."'"));
+		$user = self::userById($this->queryValue("SELECT id FROM #__users WHERE username='".$username."'"));
 		Factory::getApplication()->loadIdentity($user);
 	}
 
@@ -385,7 +385,7 @@ class PluginEventsTest extends IntegrationTestCase
 			$this->failedLogin($ip, 'Admin');
 			$this->failedLogin($ip, 'Admin');
 			$this->dispatch('onUserLogin', array(array('username' => 'Admin'), array()));
-			Factory::getApplication()->loadIdentity(User::getInstance($userId));
+			Factory::getApplication()->loadIdentity(self::userById($userId));
 			$this->assertSame(0, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_bannedip'));
 			$this->dispatch('onComUsersCaptiveValidateFailed', array('Test'));
 			$this->assertSame($ip, $this->queryValue('SELECT ipaddress FROM #__bfstop_bannedip'));
@@ -406,7 +406,7 @@ class PluginEventsTest extends IntegrationTestCase
 		{
 			$_SERVER['REMOTE_ADDR'] = $ip;
 			$this->dispatch('onUserLogin', array(array('username' => 'Admin'), array()));
-			Factory::getApplication()->loadIdentity(User::getInstance($userId));
+			Factory::getApplication()->loadIdentity(self::userById($userId));
 			$this->dispatch('onComUsersCaptiveValidateFailed', array('Test'));
 			$this->dispatch('onComUsersCaptiveValidateFailed', array('Test'));
 			$this->assertSame(2, (int) $this->queryValue('SELECT COUNT(*) FROM #__bfstop_failedlogin WHERE handled=0'));
