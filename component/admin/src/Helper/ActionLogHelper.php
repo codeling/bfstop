@@ -14,6 +14,8 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Factory\MVCFactoryServiceInterface;
+use Joomla\CMS\User\CurrentUserInterface;
+use Joomla\CMS\User\User;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
@@ -74,6 +76,12 @@ final class ActionLogHelper
 			if (!is_object($model) || !method_exists($model, 'addLog'))
 			{
 				return;
+			}
+			// with nobody logged in (the console, an unblock link) addLog()
+			// asks the model for the current user, which Joomla 7 wants set
+			if ($model instanceof CurrentUserInterface)
+			{
+				$model->setCurrentUser($user ?? new User());
 			}
 			$model->addLog(array($message), self::KeyPrefix.strtoupper($action), self::Extension, $userId);
 		}

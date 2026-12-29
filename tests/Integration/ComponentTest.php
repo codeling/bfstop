@@ -677,6 +677,52 @@ class ComponentTest extends IntegrationTestCase
 		}
 	}
 
+	/**
+	 * With nobody logged in (the console, a block lifted by its unblock
+	 * link), com_actionlogs' model asks itself for the current user: it has
+	 * to be given one, Joomla 7 won't do without - and log() only notes
+	 * errors, so the entry would be missing from then on.
+	 */
+	public function testWhatHappensWithNobodyLoggedInGoesToTheUserActionsLog()
+	{
+		require_once BFSTOP_COMPONENT_ROOT.'/installscript.php';
+		$state = $this->actionLogsState();
+		$app = Factory::getApplication();
+		$identity = $app->getIdentity();
+		try
+		{
+			\com_bfstopInstallerScript::unregisterFromActionLogs($this->db);
+			\com_bfstopInstallerScript::registerWithActionLogs($this->db);
+			(new \ReflectionProperty(\Joomla\CMS\Component\ComponentHelper::class, 'components'))->setValue(null, array());
+			$this->db->setQuery("DELETE FROM #__action_logs WHERE extension='com_bfstop'")->execute();
+			$app->loadIdentity(new \Joomla\CMS\User\User());
+
+			$deprecations = array();
+			set_error_handler(function ($severity, $message) use (&$deprecations)
+			{
+				$deprecations[] = $message;
+				return true;
+			}, E_USER_DEPRECATED);
+			try
+			{
+				ActionLogHelper::log('log_cleared');
+			}
+			finally
+			{
+				restore_error_handler();
+			}
+
+			$this->assertSame(array(), array_values(preg_grep('/must be set/i', $deprecations)));
+			$this->assertSame(1, (int) $this->queryValue(
+				"SELECT COUNT(*) FROM #__action_logs WHERE extension='com_bfstop' AND user_id=0"));
+		}
+		finally
+		{
+			$app->loadIdentity($identity);
+			$this->restoreActionLogsState($state);
+		}
+	}
+
 	public function testWhatAdministratorsDoGoesToTheUserActionsLog()
 	{
 		require_once BFSTOP_COMPONENT_ROOT.'/installscript.php';
