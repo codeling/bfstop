@@ -153,6 +153,22 @@ and approve pull requests" has to be on. The planning and the edits are
 Entries of versions which are no longer in the matrix are harmless (the lint
 only notes them) and can be removed.
 
+### Database releases of the CI matrix
+
+`.github/workflows/database-versions.yml` compares the database images of the
+matrix with the release data of [endoflife.date](https://endoflife.date) every
+week (and on demand: Actions, "Database versions", Run workflow). It opens an
+issue, once per release, for
+
+- a **long-term support release** of MariaDB or MySQL, or a major release of
+  PostgreSQL (which has no separate LTS releases), newer than any in the matrix
+- a release in the matrix that has reached its **end of support**
+
+It changes nothing itself: whether to add or keep a release is a decision
+(Joomla may still support a database after its end of support). The comparison
+is `tests/ci/database-releases.php` (unit-tested in
+`tests/Unit/DatabaseReleasesTest.php`).
+
 ## Running locally
 
 Unit tests only:
