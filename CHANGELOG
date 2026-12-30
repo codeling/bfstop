@@ -486,6 +486,8 @@
   - Drop Joomla 3/4 compatibility (requires Joomla 5.4 or 6 and PHP 8.2); the
     installer refuses older Joomla and PHP versions, and replacing a newer
     version of BFStop with an older one
+  - The package's description, which Joomla also shows when the installation
+    fails (e.g. on a too old Joomla), no longer says "successfully installed"
   - Requires Joomla 5.4 (the oldest Joomla version still supported), not
     5.0: sites on Joomla 5.0-5.3 have to update Joomla first. No deprecated
     Joomla APIs which stop working with Joomla 7 (#274): the plugin is built
