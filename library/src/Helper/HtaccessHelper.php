@@ -565,16 +565,19 @@ class HtaccessHelper
 	 */
 	public function removeLiftedBlocks(BlockRepository $blocks)
 	{
-		$lifted = $blocks->addressesWithoutActiveBlock();
-		// the /64 of a client in a network whose block is over (see
-		// entryFor()) may have another active block, say one made by hand:
-		// looked up only if there is such an entry
-		$active = function () use ($blocks, $lifted)
-		{
-			$all = $blocks->allAddresses();
-			return $all === null ? null : array_values(array_diff($all, $lifted));
-		};
-		$removed = $this->removeAddresses($lifted, 'the block is over', $active);
+		// read under the lock of the file: a list read before it may be out
+		// of date by the time the file is changed - another request may have
+		// blocked one of its addresses again and written it into the file in
+		// between, an entry this would take out while the block is active
+		$removed = $this->removeAddresses(fn () => $blocks->addressesWithoutActiveBlock(), 'the block is over',
+			// the /64 of a client in a network whose block is over (see
+			// entryFor()) may have another active block, say one made by
+			// hand: looked up only if there is such an entry
+			function (array $lifted) use ($blocks)
+			{
+				$all = $blocks->allAddresses();
+				return $all === null ? null : array_values(array_diff($all, $lifted));
+			});
 		return $removed === false ? 0 : $removed;
 	}
 
@@ -623,24 +626,33 @@ class HtaccessHelper
 	 * isEntryOf(): the addresses, and the /64 of a client within them), in
 	 * one change of the file.
 	 *
-	 * @param string[]      $addresses
-	 * @param string        $reason    for the log
-	 * @param callable|null $active    gives the addresses which are still
-	 *                                 blocked (null if that is unknown), whose
-	 *                                 entries stay; only asked if an entry is
-	 *                                 a /64 within one of $addresses
+	 * @param string[]|callable $addresses or what gives them, called while
+	 *                                     the file is locked: for a list
+	 *                                     which has to be read together with
+	 *                                     the file (see removeLiftedBlocks())
+	 * @param string            $reason    for the log
+	 * @param callable|null     $active    gives the addresses which are still
+	 *                                     blocked (null if that is unknown),
+	 *                                     whose entries stay; called with
+	 *                                     $addresses, only if an entry is a
+	 *                                     /64 within one of them
 	 * @return int|false the number of entries removed; false if the file
 	 *                   couldn't be written
 	 */
-	public function removeAddresses(array $addresses, $reason = '', ?callable $active = null)
+	public function removeAddresses(array|callable $addresses, $reason = '', ?callable $active = null)
 	{
-		$addresses = array_values(array_unique(array_map('strval', $addresses)));
-		if (count($addresses) === 0 || !file_exists($this->path))
+		if (!file_exists($this->path) || (is_array($addresses) && count($addresses) === 0))
 		{
 			return 0;
 		}
 		return $this->locked(function () use ($addresses, $reason, $active)
 		{
+			$addresses = is_array($addresses) ? $addresses : $addresses();
+			$addresses = array_values(array_unique(array_map('strval', $addresses)));
+			if (count($addresses) === 0)
+			{
+				return 0;
+			}
 			$file = $this->load();
 			$section = self::parseSection($file['section']);
 			$removed = array_values(array_intersect($section['addresses'], $addresses));
@@ -658,7 +670,7 @@ class HtaccessHelper
 			}
 			if (count($within) > 0 && $active !== null)
 			{
-				$stillBlocked = $active();
+				$stillBlocked = $active($addresses);
 				$within = $stillBlocked === null ? array() : array_values(array_filter($within,
 					function ($entry) use ($stillBlocked)
 					{

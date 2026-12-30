@@ -8,8 +8,10 @@
 
 namespace Codeling\Bfstop\Tests\Integration;
 
+use Codeling\Library\Bfstop\Repository\BlockRepository;
 use Codeling\Library\Bfstop\Repository\Repositories;
 use Codeling\Library\Bfstop\Helper\HtaccessHelper;
+use Codeling\Library\Bfstop\Helper\LockHelper;
 use Joomla\CMS\Log\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -479,6 +481,41 @@ class HtaccessHelperTest extends IntegrationTestCase
 		$deny();
 		$this->assertSame(3, $h->removeStaleBlocks($db, false));
 		$this->assertSame(array('198.51.100.7'), $h->getDeniedIPs());
+	}
+
+	/**
+	 * Which blocks are over is read while the file is locked. Read before,
+	 * the list may be out of date when the file is changed: another request
+	 * may have blocked one of its addresses again (its block added, then its
+	 * entry written - which it finds in the file still, or writes anew), and
+	 * this one would take the entry of an active block out of the file.
+	 */
+	public function testTheBlocksWhichAreOverAreReadWhileTheFileIsLocked()
+	{
+		$h = $this->helper();
+		$this->assertTrue($h->denyIP('203.0.113.5'));
+		// as locked() names it
+		$lockFile = LockHelper::directory().'/bfstop-htaccess-'.md5($h->getFileName()).'.lock';
+		$blocks = $this->createMock(BlockRepository::class);
+		$blocks->expects($this->once())->method('addressesWithoutActiveBlock')->willReturnCallback(function () use ($lockFile)
+		{
+			$handle = LockHelper::acquire($lockFile, 0);
+			if ($handle)
+			{
+				LockHelper::release($handle);
+			}
+			$this->assertNull($handle, 'somebody else holds the lock of the file');
+			return array('203.0.113.5');
+		});
+		$this->assertSame(1, $h->removeLiftedBlocks($blocks));
+		$this->assertSame(array(), $h->getDeniedIPs());
+
+		// without a file there is nothing to read the block list for
+		$this->assertTrue($h->undenyIP('203.0.113.5'));
+		unlink($h->getFileName());
+		$none = $this->createMock(BlockRepository::class);
+		$none->expects($this->never())->method('addressesWithoutActiveBlock');
+		$this->assertSame(0, $h->removeLiftedBlocks($none));
 	}
 
 	public function testManyAddressesAreSplitIntoSeveralConditions()
