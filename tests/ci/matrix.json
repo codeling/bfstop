@@ -13,6 +13,6 @@
     { "joomla": "6.2.2", "php": "8.4", "db": "mariadb:12.3", "digest": "sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021" },
     { "joomla": "6.2.2", "php": "8.4", "db": "postgres:17", "digest": "sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c" },
     { "joomla": "6.2.2", "php": "8.5", "db": "mysql:9.7", "digest": "sha256:5f4a2cb7e07ec00c119d129fea05b4f6013017ff1967eec9754c33dbb076be96" },
-    { "joomla": "6.2.2", "php": "8.6", "db": "mysql:9.7", "digest": "sha256:5f4a2cb7e07ec00c119d129fea05b4f6013017ff1967eec9754c33dbb076be96" }
+    { "joomla": "6.2.2", "php": "8.6", "db": "mysql:9.7", "digest": "sha256:5f4a2cb7e07ec00c119d129fea05b4f6013017ff1967eec9754c33dbb076be96", "tolerate": "libraries/src/Plugin/PluginHelper.php" }
   ]
 }

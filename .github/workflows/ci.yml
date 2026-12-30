@@ -235,7 +235,22 @@ jobs:
         run: tests/ci/install-joomla.sh
 
       - name: Tests
-        run: phpunit -c tests/phpunit.xml.dist
+        # "tolerate" in matrix.json names a file of Joomla itself whose PHP
+        # deprecations don't fail that entry; any other one still does
+        env:
+          TOLERATE: ${{ matrix.tolerate }}
+        run: |
+          set -o pipefail
+          if [ -z "$TOLERATE" ]; then
+            phpunit -c tests/phpunit.xml.dist
+            exit
+          fi
+          phpunit -c tests/phpunit.xml.dist --colors=never --do-not-fail-on-deprecation | tee "$RUNNER_TEMP/phpunit.log"
+          # the places of the deprecations are listed as "1) /path/file.php:123"
+          if grep -E '^[0-9]+\) /' "$RUNNER_TEMP/phpunit.log" | grep -vF " $JOOMLA_ROOT/$TOLERATE:"; then
+            echo "::error::PHP deprecations outside of $TOLERATE, listed above"
+            exit 1
+          fi
 
       - name: Plugin log
         if: failure()

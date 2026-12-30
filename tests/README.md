@@ -180,6 +180,11 @@ release, for a release newer than any CI tests, and for a tested release that
 has reached its **end of support**. The comparison is
 `tests/ci/php-releases.php` (unit-tested in `tests/Unit/PhpReleasesTest.php`).
 
+An entry of the matrix may name a file of Joomla itself in `"tolerate"`: PHP
+deprecations raised there don't fail that entry, all others still do. Joomla
+6.2 on PHP 8.6 needs it (`spl_object_hash()` in `PluginHelper.php`); remove it
+once the entry runs a Joomla version without the call.
+
 ## Running locally
 
 Unit tests only:
