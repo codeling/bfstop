@@ -78,8 +78,19 @@ class Responder
 		if ($recommendsPasswordReset && ($passwordReminder == -1 || $attemptsLeft <= $passwordReminder))
 		{
 			$this->app->enqueueMessage(Text::sprintf('PLG_SYSTEM_BFSTOP_PASSWORD_RESET_RECOMMENDED',
-				Route::_('index.php?option=com_users&view=reset')), 'warning');
+				self::passwordResetLink()), 'warning');
 		}
+	}
+
+	/**
+	 * The link to the password reset, which is a page of the site: from the
+	 * backend too, whose own router would give an address under
+	 * administrator/, where there is none (a guest gets the login form).
+	 * Escaped for HTML, as the message is.
+	 */
+	public static function passwordResetLink(): string
+	{
+		return Route::link('site', 'index.php?option=com_users&view=reset');
 	}
 
 	/**
