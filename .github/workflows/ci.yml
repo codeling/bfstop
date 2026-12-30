@@ -138,7 +138,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: read
         run: |
-          echo "matrix=$(jq -c '{include: .include}' tests/ci/matrix.json)" >> "$GITHUB_OUTPUT"
+          # one entry also measures the test coverage: the first with MySQL
+          # (where the fewest tests are skipped) of the newest Joomla
+          echo "matrix=$(jq -c '
+            (.include | map(.joomla) | max_by(split(".") | map(tonumber))) as $newest
+            | (.include | map(.joomla == $newest and (.db | startswith("mysql:"))) | index(true)) as $i
+            | .include[$i // 0].coverage = true
+            | {include: .include}' tests/ci/matrix.json)" >> "$GITHUB_OUTPUT"
           # the update from the previous release: the Joomla 5 entries with
           # MySQL/MariaDB (1.5 ran on neither Joomla 6 nor PostgreSQL)
           echo "upgrade=$(jq -c '{include: [.include[] | select((.joomla | startswith("5.")) and (.db | startswith("postgres") | not))]}' tests/ci/matrix.json)" >> "$GITHUB_OUTPUT"
@@ -212,8 +218,8 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: mysqli, pdo_mysql, pgsql, pdo_pgsql, zip, mbstring, intl, gd
           tools: phpunit:11
-          coverage: none
-          ini-values: error_reporting=E_ALL
+          coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
+          ini-values: error_reporting=E_ALL, pcov.directory=${{ github.workspace }}
 
       - name: Start database (${{ matrix.db }})
         env:
@@ -239,18 +245,50 @@ jobs:
         # deprecations don't fail that entry; any other one still does
         env:
           TOLERATE: ${{ matrix.tolerate }}
+          COVERAGE: ${{ matrix.coverage }}
         run: |
           set -o pipefail
+          options=(-c tests/phpunit.xml.dist)
+          if [ "$COVERAGE" = true ]; then
+            options+=(--coverage-text="$RUNNER_TEMP/coverage/coverage.txt"
+              --coverage-clover="$RUNNER_TEMP/coverage/clover.xml"
+              --coverage-html="$RUNNER_TEMP/coverage/html")
+          fi
           if [ -z "$TOLERATE" ]; then
-            phpunit -c tests/phpunit.xml.dist
+            phpunit "${options[@]}"
             exit
           fi
-          phpunit -c tests/phpunit.xml.dist --colors=never --do-not-fail-on-deprecation | tee "$RUNNER_TEMP/phpunit.log"
+          phpunit "${options[@]}" --colors=never --do-not-fail-on-deprecation | tee "$RUNNER_TEMP/phpunit.log"
           # the places of the deprecations are listed as "1) /path/file.php:123"
           if grep -E '^[0-9]+\) /' "$RUNNER_TEMP/phpunit.log" | grep -vF " $JOOMLA_ROOT/$TOLERATE:"; then
             echo "::error::PHP deprecations outside of $TOLERATE, listed above"
             exit 1
           fi
+
+      # the totals on the run's summary page, the lines in the artifact
+      - name: Coverage summary
+        if: matrix.coverage && !cancelled()
+        run: |
+          report="$RUNNER_TEMP/coverage/coverage.txt"
+          [ -f "$report" ] || exit 0
+          {
+            echo '### Test coverage (Joomla ${{ matrix.joomla }}, ${{ matrix.db }}, PHP ${{ matrix.php }})'
+            echo '```'
+            grep -A3 'Summary:' "$report"
+            echo '```'
+            echo '<details><summary>By class</summary>'
+            echo
+            echo '```'
+            cat "$report"
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -A3 'Summary:' "$report"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.coverage && !cancelled()
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/coverage/
 
       - name: Plugin log
         if: failure()

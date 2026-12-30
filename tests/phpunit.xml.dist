@@ -21,4 +21,23 @@
 			<directory>Upgrade</directory>
 		</testsuite>
 	</testsuites>
+	<!-- what coverage is measured of: the code the package installs, without
+		the vendored GeoIP reader -->
+	<source>
+		<include>
+			<directory>../library/src</directory>
+			<directory>../plugin</directory>
+			<directory>../task</directory>
+			<directory>../quickicon</directory>
+			<directory>../console</directory>
+			<directory>../component</directory>
+		</include>
+		<exclude>
+			<directory>../library/src/Helper/Geo</directory>
+		</exclude>
+	</source>
+	<extensions>
+		<!-- coverage of the processes the tests start -->
+		<bootstrap class="Codeling\Bfstop\Tests\Support\Coverage\ChildCoverage"/>
+	</extensions>
 </phpunit>
