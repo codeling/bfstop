@@ -60,7 +60,7 @@ Commands of `proxy.sh`:
 | `prepare [<case> ...]` | **Wipes the site** and sets up the initial conditions of a case of the 2.0 test checklist. Without a case: the list. See "The 2.0 test checklist". |
 | `sef on\|off`, `menu on\|off` | Joomla's search engine friendly URLs; menu items for the password reset and the username reminder. |
 | `language <tag>` | The administrator's language (installed by `prepare h13`). |
-| `up <scenario>` | Builds the images if needed and stops the running scenario. Starts `compose.yml` + `scenarios/<scenario>.yml`, installs Joomla and BFStop on the first run, and applies the scenario's settings (`scenarios/<scenario>.sh setup`). |
+| `up <scenario>` | Builds the images if needed and stops the running scenario. Starts `compose.yml` + `scenarios/<scenario>.compose.yml`, installs Joomla and BFStop on the first run, and applies the scenario's settings (`scenarios/<scenario>.sh setup`). |
 | `down` | Stops the scenario's containers. The site (in `DATA_DIR`) and the database (volume `<project>_db-data`) stay. |
 | `reset` | `down`, and removes the database volume, the Joomla root, Caddy's CA and the staged copies. The download cache stays. |
 | `status` | Containers with their addresses, URLs inside and outside the rig, credentials. |
@@ -132,7 +132,7 @@ BFStop sees different, predictable client addresses.
 | haproxy-tcp | .12 | HAProxy 3.4.8 in TCP mode: port 80 plain, port 81 with the PROXY protocol |
 | cdn-sim | .13 | nginx 1.31.10 forwarding like Cloudflare: sets `CF-Connecting-IP`, appends to `X-Forwarded-For` |
 | nginx | .14 | nginx 1.31.10 including BFStop's deny file (topology nginx) |
-| joomla1 | .21 | Joomla 6.2.2, PHP 8.5, Apache (the newest pair of `tests/ci/matrix.json`) |
+| joomla1 | .21 | Joomla 6.2.2, PHP 8.5, Apache (chosen in `lib/conditions.sh`) |
 | joomla2 | .22 | the second node (scenarios lb and blockmodes) |
 | client-a | .101 | Alpine 3.24.4 with curl. Tests run in it with `podman exec`. |
 | client-b | .102 | the same: the "other visitor" who must not be affected |
@@ -156,7 +156,7 @@ download, not from the image. Two changes to the image matter:
 
 ## Scenarios
 
-Each scenario is an override file, `scenarios/<name>.yml`, with its proxies,
+Each scenario is an override file, `scenarios/<name>.compose.yml`, with its proxies,
 and a script, `scenarios/<name>.sh`. `setup` applies the settings and `test`
 runs the checks. The script prints one line per check:
 
@@ -264,7 +264,7 @@ Not done (yet): a php-fpm + nginx node.
   `compose.yml` turns that off.
 - **`depends_on`** becomes a hard podman dependency in podman-compose: a
   container can't be removed while one that depends on it exists.
-  `blockmodes.yml` leaves it out for joomla2, which its test replaces.
+  `blockmodes.compose.yml` leaves it out for joomla2, which its test replaces.
 - **Fresh containers on every `up`:** `up` always stops the running
   scenario first. The site and the database stay. Re-running `up` on running
   containers makes podman-compose print "name already in use" errors.
@@ -367,7 +367,7 @@ in `.env`, then `reset` (I haven't run that combination in the rig).
 
 1. Pick a fixed address for each new service (`.10`–`.19` for proxies) and
    add it to `load_env_files` in `lib/common.sh` (`IP_...`).
-2. Write `scenarios/<name>.yml` with the proxies. Mount configuration from
+2. Write `scenarios/<name>.compose.yml` with the proxies. Mount configuration from
    `${DATA_DIR:-./data}/rig/config/...` (put the file in `config/`). Give the
    front proxy the alias `bfstop.test`. Publish only to `127.0.0.1`, above
    1024. Pin image tags.

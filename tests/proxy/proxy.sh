@@ -183,7 +183,7 @@ topology_config() {
 
 cmd_up() {
 	local scenario="${1:?usage: proxy.sh up <scenario>}"
-	[ -f "$RIG_DIR/scenarios/$scenario.yml" ] || die "no scenario '$scenario' (one of: $SCENARIOS)"
+	[ -f "$RIG_DIR/scenarios/$scenario.compose.yml" ] || die "no scenario '$scenario' (one of: $SCENARIOS)"
 	preflight
 	ensure_images
 	local current

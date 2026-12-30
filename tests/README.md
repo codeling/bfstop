@@ -169,6 +169,17 @@ It changes nothing itself: whether to add or keep a release is a decision
 is `tests/ci/database-releases.php` (unit-tested in
 `tests/Unit/DatabaseReleasesTest.php`).
 
+### PHP releases of CI
+
+The PHP versions CI tests are written out in `.github/workflows/ci.yml` (the
+unit tests) and `tests/ci/matrix.json` (the integration tests); Dependabot
+doesn't follow them. `.github/workflows/php-versions.yml` compares them with
+the release data of [endoflife.date](https://endoflife.date) every week (and on
+demand: Actions, "PHP versions", Run workflow). It opens an issue, once per
+release, for a release newer than any CI tests, and for a tested release that
+has reached its **end of support**. The comparison is
+`tests/ci/php-releases.php` (unit-tested in `tests/Unit/PhpReleasesTest.php`).
+
 ## Running locally
 
 Unit tests only:

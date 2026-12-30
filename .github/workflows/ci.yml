@@ -94,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         # the oldest PHP BFStop runs on, and the newest
-        php: ['8.2', '8.4', '8.5']
+        php: ['8.2', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0

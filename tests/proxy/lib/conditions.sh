@@ -33,7 +33,7 @@ make_site() {
 	local release version php
 	release="$(joomla_release "$joomla")"
 	read -r version php <<< "$release"
-	[ -f "$RIG_DIR/scenarios/$topology.yml" ] || die "no topology '$topology'"
+	[ -f "$RIG_DIR/scenarios/$topology.compose.yml" ] || die "no topology '$topology'"
 	if [ "$what" = "checkout" ] && ! bfstop2_runs_on "$version"; then
 		die "BFStop 2 needs Joomla 5.4 or later: use 'previous' on Joomla $version, then './proxy.sh install checkout' to see it refused"
 	fi
