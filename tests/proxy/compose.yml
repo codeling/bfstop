@@ -22,7 +22,7 @@ volumes:
 
 services:
   db:
-    image: docker.io/library/mariadb:11.4.13
+    image: docker.io/library/mariadb:11.8.10
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-db
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rig-db-root-password}

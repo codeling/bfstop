@@ -2,7 +2,7 @@
 # PROXY protocol) -> joomla1
 services:
   haproxy-tcp:
-    image: docker.io/library/haproxy:3.4.8-alpine
+    image: docker.io/library/haproxy:3.5.1-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy-tcp
     user: "0:0"
     volumes:

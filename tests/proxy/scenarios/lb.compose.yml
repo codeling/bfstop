@@ -22,7 +22,7 @@ services:
       - db
 
   haproxy:
-    image: docker.io/library/haproxy:3.4.8-alpine
+    image: docker.io/library/haproxy:3.5.1-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-haproxy
     # the image runs as an unprivileged user, which can't bind port 80; the
     # container's root is your own UID on the host (rootless), not root
