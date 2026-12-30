@@ -97,16 +97,22 @@ abstract class HttpLoginTestCase extends IntegrationTestCase
 		);
 	}
 
-	private function url($query)
+	protected function url($query)
 	{
-		return 'http://127.0.0.1:'.$this->port.'/index.php?'.$query;
+		return $this->address('index.php?'.$query);
+	}
+
+	/** The address of $path of the site. */
+	protected function address($path)
+	{
+		return 'http://127.0.0.1:'.$this->port.'/'.$path;
 	}
 
 	/**
 	 * A visitor who opened the login form: the session cookie and the name
 	 * of the form's token.
 	 */
-	private function visitor()
+	protected function visitor()
 	{
 		$curl = curl_init($this->url('option=com_users&view=login'));
 		// Joomla may redirect to the form's search-engine-friendly address;

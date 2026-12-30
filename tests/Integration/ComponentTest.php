@@ -25,6 +25,7 @@ use Codeling\Component\Bfstop\Site\Model\TokenunblockModel;
 use Codeling\Library\Bfstop\Repository\BlockRepository;
 use Codeling\Library\Bfstop\Repository\Repositories;
 use Codeling\Library\Bfstop\Helper\HtaccessHelper;
+use Codeling\Library\Bfstop\Helper\NginxDenyFile;
 use Joomla\CMS\Factory;
 
 /**
@@ -228,6 +229,54 @@ class ComponentTest extends IntegrationTestCase
 		$rule = new $class();
 		return $rule->test(new \SimpleXMLElement('<field name="x" />'), $value, null,
 			new \Joomla\Registry\Registry(array('params' => array('blockMode' => $blockMode))));
+	}
+
+	public function testNginxDenyFileRule()
+	{
+		Factory::getApplication()->getLanguage()->load('com_bfstop', BFSTOP_COMPONENT_ROOT.'/admin', 'en-GB', true);
+		$test = fn ($value) => $this->formRuleResult('Nginxdenyfile', $value);
+		$dir = sys_get_temp_dir().'/bfstop-rule-'.bin2hex(random_bytes(4));
+		mkdir($dir);
+		file_put_contents($dir.'/own.conf', NginxDenyFile::Header."\ndeny 203.0.113.5;\n");
+		file_put_contents($dir.'/site.conf', "server { }\n");
+		try
+		{
+			foreach (array('', '  ', $dir.'/new.conf', ' '.$dir."/new.conf\n", $dir.'/own.conf') as $value)
+			{
+				$this->assertTrue($test($value), json_encode($value));
+			}
+			// each problem of the file with its own message
+			foreach (array('PATH' => array('bfstop.conf', $dir.'/bfstop.txt', 'phar://'.$dir.'/x.conf'),
+				'DIRECTORY' => array($dir.'/none/bfstop.conf'), 'FOREIGN' => array($dir.'/site.conf')) as $problem => $values)
+			{
+				foreach ($values as $value)
+				{
+					$result = $test($value);
+					$this->assertInstanceOf(\UnexpectedValueException::class, $result, $value);
+					$key = 'COM_BFSTOP_SETTINGS_NGINX_DENY_FILE_'.$problem;
+					$this->assertSame(\Joomla\CMS\Language\Text::sprintf($key, $value, NginxDenyFile::Suffix),
+						$result->getMessage(), $value);
+					$this->assertStringNotContainsString('COM_BFSTOP', $result->getMessage());
+				}
+			}
+			// the message is shown as HTML
+			$message = $test('/none/<img src=x>.conf')->getMessage();
+			$this->assertStringNotContainsString('<img', $message);
+			$this->assertStringContainsString('&lt;img', $message);
+
+			// and the settings form asks the rule
+			$valid = array('enabledForOrigin' => array('1'), 'blockMode' => 'full');
+			$this->assertTrue(SettingsModel::settingsForm()->validate(array('params' => $valid +
+				array('nginxDenyFile' => $dir.'/new.conf'))));
+			$this->assertFalse(SettingsModel::settingsForm()->validate(array('params' => $valid +
+				array('nginxDenyFile' => $dir.'/site.conf'))));
+		}
+		finally
+		{
+			unlink($dir.'/own.conf');
+			unlink($dir.'/site.conf');
+			rmdir($dir);
+		}
 	}
 
 	public function testHtaccessPathRule()
