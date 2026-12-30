@@ -33,6 +33,7 @@ services:
       NODE_NAME: joomla2
     volumes:
       - ${DATA_DIR:-./data}/${JOOMLA2_ROOT:-joomla}:/var/www/html:z
+      - ${DATA_DIR:-./data}/rig/config/php-rig.ini:/usr/local/etc/php/conf.d/zz-rig.ini:ro,z
     networks:
       rig:
         ipv4_address: ${RIG_NET:-172.31.77}.22

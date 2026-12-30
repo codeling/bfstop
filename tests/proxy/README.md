@@ -154,6 +154,9 @@ download, not from the image. Two changes to the image matter:
   node answered. Port 81 accepts the PROXY protocol (mod_remoteip), for
   scenario tcp-lb.
 
+Both nodes mount `config/php-rig.ini`, which raises PHP's upload limit from
+2 MB to 64 MB, for the Joomla installer and the media manager.
+
 ## Scenarios
 
 Each scenario is an override file, `scenarios/<name>.compose.yml`, with its proxies,

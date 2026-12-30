@@ -15,6 +15,7 @@ services:
       # JOOMLA2_ROOT: "joomla" (shared with joomla1, the default) or
       # "joomla2" (a copy of its own, see scenario blockmodes)
       - ${DATA_DIR:-./data}/${JOOMLA2_ROOT:-joomla}:/var/www/html:z
+      - ${DATA_DIR:-./data}/rig/config/php-rig.ini:/usr/local/etc/php/conf.d/zz-rig.ini:ro,z
     networks:
       rig:
         ipv4_address: ${RIG_NET:-172.31.77}.22
