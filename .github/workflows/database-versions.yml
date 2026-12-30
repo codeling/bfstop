@@ -1,0 +1,60 @@
+name: Database versions
+
+# The integration tests of ci.yml run on the database images of
+# tests/ci/matrix.json. This weekly job compares them with the releases listed
+# on endoflife.date and opens an issue (once) for
+#
+# - a newer long-term support release of MariaDB or MySQL, or a newer major
+#   release of PostgreSQL, than the matrix has
+# - a release in the matrix that has reached its end of support
+#
+# See tests/README.md, "Database releases of the CI matrix".
+
+on:
+  schedule:
+    - cron: '53 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: database-versions
+
+jobs:
+  check:
+    name: New and ended database releases
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Look at the releases of the databases
+        run: |
+          set -euo pipefail
+          for product in mariadb mysql postgresql; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$product.json" "https://endoflife.date/api/$product.json"
+          done
+          php tests/ci/database-releases.php "$RUNNER_TEMP"/{mariadb,mysql,postgresql}.json | tee "$RUNNER_TEMP/issues.json"
+      - name: Open the issues which don't exist yet
+        run: |
+          set -euo pipefail
+          while read -r row; do
+            title="$(jq -r .title <<< "$row")"
+            # closed ones count too: a decision is asked for only once
+            known="$(gh issue list --state all --limit 100 --search "in:title \"${title%%:*}\"" --json number,title \
+              | jq -r --arg t "$title" 'map(select(.title == $t)) | .[0].number // empty')"
+            if [ -z "$known" ]; then
+              url="$(gh issue create --title "$title" --body "$(jq -r .body <<< "$row")
+
+          Opened by the weekly job $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID; it doesn't ask again.")"
+              # the label is a nicety: the repository may not have it
+              gh issue edit "$url" --add-label dependencies || true
+            fi
+          done < <(jq -c '.[]' "$RUNNER_TEMP/issues.json")
