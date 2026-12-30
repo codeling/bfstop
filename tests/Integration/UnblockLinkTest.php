@@ -8,18 +8,25 @@
 namespace Codeling\Bfstop\Tests\Integration;
 
 /**
- * The link to the unblock page goes to the site, whichever application the
- * failed logins that got the address blocked went to. Joomla derives its
- * addresses (Uri::base(), Uri::root()) from the script name of the request
- * only outside the CLI - PHP's built-in web server counts as CLI too - so
- * this runs a script in each application's directory through php-cgi, as a
- * web server would.
+ * The links to pages of the site go to the site, whichever application the
+ * failed login went to: the unblock page (in the mail about a block) and
+ * the password reset (recommended to the client, see Responder). Joomla
+ * derives its addresses (Uri::base(), Uri::root()) from the script name of
+ * the request only outside the CLI - PHP's built-in web server counts as
+ * CLI too - so this runs a script in each application's directory through
+ * php-cgi, as a web server would.
  */
 class UnblockLinkTest extends IntegrationTestCase
 {
 	private const Expected = 'http://www.example.org/index.php?option=com_bfstop&view=tokenunblock&token=T0KEN';
 
-	private function linkBuiltIn($cgi, $directory, $host = 'www.example.org', $liveSite = '')
+	/**
+	 * The link $code (a PHP expression) gives in the application of
+	 * $directory, requested from $host; $require: the file of its class.
+	 */
+	private function linkBuiltIn($cgi, $directory, $host = 'www.example.org', $liveSite = '',
+		$require = BFSTOP_LIBRARY_ROOT.'/src/Helper/TokenHelper.php',
+		$code = '\\Codeling\\Library\\Bfstop\\Helper\\TokenHelper::unblockLink("T0KEN")')
 	{
 		$root = realpath(getenv('JOOMLA_ROOT'));
 		$probe = $root.$directory.'/bfstop-unblock-link-test.php';
@@ -29,7 +36,7 @@ define("_JEXEC", 1);
 define("JPATH_BASE", __DIR__);
 require JPATH_BASE."/includes/defines.php";
 require JPATH_BASE."/includes/framework.php";
-require '.var_export(BFSTOP_LIBRARY_ROOT.'/src/Helper/TokenHelper.php', true).';
+require '.var_export($require, true).';
 $c = \\Joomla\\CMS\\Factory::getContainer();
 $c->get("config")->set("live_site", '.var_export($liveSite, true).');
 foreach (array("session.web.site", "session.web.administrator", \\Joomla\\Session\\SessionInterface::class) as $alias)
@@ -37,7 +44,9 @@ foreach (array("session.web.site", "session.web.administrator", \\Joomla\\Sessio
 	$c->alias($alias, "session.cli");
 }
 \\Joomla\\CMS\\Factory::$application = $c->get(\\Joomla\\CMS\\Application\\'.$apps[$directory].'::class);
-echo "\nLINK: ", \\Codeling\\Library\\Bfstop\\Helper\\TokenHelper::unblockLink("T0KEN"), "\n";
+// as Joomla does before it routes: the routers boot the components
+\\Joomla\\CMS\\Factory::$application->createExtensionNamespaceMap();
+echo "\nLINK: ", '.$code.', "\n";
 ');
 		try
 		{
@@ -87,5 +96,22 @@ echo "\nLINK: ", \\Codeling\\Library\\Bfstop\\Helper\\TokenHelper::unblockLink("
 		{
 			$this->assertSame(self::Expected, $this->linkBuiltIn($cgi, $directory, 'attacker.example', 'http://www.example.org'), $name);
 		}
+	}
+
+	public function testPasswordResetLinkGoesToTheSiteFromTheBackend()
+	{
+		$cgi = trim((string) shell_exec('command -v php-cgi 2>/dev/null'));
+		if ($cgi === '')
+		{
+			$this->markTestSkipped('php-cgi is not installed');
+		}
+		$link = fn ($directory) => $this->linkBuiltIn($cgi, $directory, 'www.example.org', '',
+			BFSTOP_PLUGIN_ROOT.'/src/Service/Responder.php',
+			'\\Codeling\\Plugin\\System\\Bfstop\\Service\\Responder::passwordResetLink()');
+		$site = $link('');
+		$this->assertMatchesRegularExpression('#^/index\.php.*reset#', $site);
+		// the backend's router gave administrator/index.php?option=com_users&...,
+		// where a guest only gets the login form; the API shows no messages
+		$this->assertSame($site, $link('/administrator'), 'backend');
 	}
 }

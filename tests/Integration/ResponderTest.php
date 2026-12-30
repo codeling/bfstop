@@ -51,7 +51,7 @@ class ResponderTest extends IntegrationTestCase
 	private static function resetRecommended()
 	{
 		return array('warning', Text::sprintf('PLG_SYSTEM_BFSTOP_PASSWORD_RESET_RECOMMENDED',
-			Route::_('index.php?option=com_users&view=reset')));
+			Route::link('site', 'index.php?option=com_users&view=reset')));
 	}
 
 	public static function whetherToTell(): array
