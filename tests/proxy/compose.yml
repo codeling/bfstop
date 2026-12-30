@@ -107,6 +107,7 @@ services:
       # :z (shared label, not :Z) - joomla2 mounts the same directory in the
       # "shared" mode; a no-op where SELinux is off
       - ${DATA_DIR:-./data}/joomla:/var/www/html:z
+      - ${DATA_DIR:-./data}/rig/config/php-rig.ini:/usr/local/etc/php/conf.d/zz-rig.ini:ro,z
       # a copy of the checkout (proxy.sh stage), for building the package
       - ${DATA_DIR:-./data}/src:/src:ro,z
       - ${DATA_DIR:-./data}/cache:/cache:z

@@ -124,7 +124,7 @@ class BlockPolicyTest extends IntegrationTestCase
 	public function testDefaults()
 	{
 		$policy = $this->policy();
-		$this->assertSame('full', $policy->mode());
+		$this->assertSame('loginonly', $policy->mode());
 		$this->assertFalse($policy->isOff());
 		$this->assertSame(NotifierHelper::OneDay, $policy->blockDuration());
 		$this->assertSame(Settings::Defaults['checkInterval'], $policy->checkInterval());
