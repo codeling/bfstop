@@ -445,7 +445,11 @@ class BlockedRequestTest extends IntegrationTestCase
 	{
 		$this->setSettings(json_encode(array('blockedMessage' => self::BlockedMessage, 'logLevel' => 8)));
 		$this->block();
-		$this->assertStringNotContainsString('NOT BLOCKED', $this->apiRequest());
+		// the default block mode rejects logins only: API requests with credentials
+		$this->assertStringContainsString('NOT BLOCKED', $this->apiRequest());
+		$output = $this->apiRequest(self::Ip, array('HTTP_X_JOOMLA_TOKEN' => 'c2hhMjU2OjQyOmFiYw=='));
+		$this->assertStringNotContainsString('NOT BLOCKED', $output);
+		$this->assertStringContainsString(self::BlockedMessage, $output);
 	}
 
 	public function testLoginOnlyModeRejectsApiRequestsWithCredentials()
