@@ -185,6 +185,28 @@ deprecations raised there don't fail that entry, all others still do. Joomla
 6.2 on PHP 8.6 needs it (`spl_object_hash()` in `PluginHelper.php`); remove it
 once the entry runs a Joomla version without the call.
 
+### Test coverage
+
+One entry of the integration matrix (the first with MySQL of the newest
+Joomla!) also measures which lines the tests run, with pcov. The totals and a
+table by class are on the summary page of the CI run; its artifact `coverage`
+has the HTML report (which lines) and the Clover XML. No minimum is enforced.
+
+Measured is the code the package installs, without the vendored GeoIP reader
+(see `<source>` in `phpunit.xml.dist`). The PHP processes the tests start (the
+fixtures, web servers and Joomla!'s console) are counted as well, see
+`Support/Coverage/ChildCoverage.php`; the copies installed in the Joomla! site
+count for the files of the checkout, as long as they are the same. Not
+measured is what only the update test runs.
+
+The class and method figures count only what is covered completely, so they
+are far below that of the lines.
+
+To measure locally, install pcov, set up a site as described below, and run
+
+    php -d pcov.directory="$PWD" "$(command -v phpunit)" -c tests/phpunit.xml.dist \
+        --coverage-html=build/coverage
+
 ## Running locally
 
 Unit tests only:
