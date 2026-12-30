@@ -9,6 +9,36 @@ updates:
     schedule:
       interval: weekly
     labels: [dependencies]
+  # the images of the proxy test rig (tests/proxy). CI doesn't run the rig: try
+  # a pull request with it before merging, and update the versions named in
+  # tests/proxy/README.md. The Joomla! image is left out, its version is chosen
+  # by proxy.sh (lib/conditions.sh)
+  - package-ecosystem: docker-compose
+    directories:
+      - /tests/proxy
+      - /tests/proxy/scenarios
+    schedule:
+      interval: weekly
+    labels: [dependencies]
+    groups:
+      proxy-rig:
+        patterns: ["*"]
+    ignore:
+      # built by proxy.sh, not from a registry
+      - dependency-name: "*bfstop-proxy-*"
+      # a new major database release is a decision (database-versions.yml)
+      - dependency-name: "*mariadb"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "*postgres"
+        update-types: ["version-update:semver-major"]
+  # the base of the rig's client image; after raising it, raise the tag of
+  # localhost/bfstop-proxy-client (compose.yml, proxy.sh) too, or an image
+  # built before is used again
+  - package-ecosystem: docker
+    directory: /tests/proxy/images/client
+    schedule:
+      interval: weekly
+    labels: [dependencies]
   - package-ecosystem: github-actions
     directory: /
     schedule:

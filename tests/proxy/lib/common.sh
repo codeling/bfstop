@@ -70,7 +70,7 @@ compose() {
 	local scenario="$1"
 	shift
 	local files=(-f "$RIG_DIR/compose.yml")
-	[ -n "$scenario" ] && files+=(-f "$RIG_DIR/scenarios/$scenario.yml")
+	[ -n "$scenario" ] && files+=(-f "$RIG_DIR/scenarios/$scenario.compose.yml")
 	[ "${RIG_DB:-}" = "pgsql" ] && files+=(-f "$RIG_DIR/compose-postgres.yml")
 	# every variable is exported by load_env_files; podman-compose 1.0 would
 	# let .env win over them (and so over the Joomla version of "site")

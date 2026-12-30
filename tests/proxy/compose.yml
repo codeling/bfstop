@@ -1,7 +1,7 @@
 # Base of the proxy test rig: the network, the database, the two clients and
 # the first Joomla node. Every scenario adds its proxies (and joomla2) with an
-# override file, scenarios/<name>.yml; proxy.sh runs
-#   podman-compose -f compose.yml -f scenarios/<name>.yml ...
+# override file, scenarios/<name>.compose.yml; proxy.sh runs
+#   podman-compose -f compose.yml -f scenarios/<name>.compose.yml ...
 # Plain Compose spec, apart from the x-podman extension (ignored elsewhere).
 # Variables: see .env.example; proxy.sh exports DATA_DIR (absolute),
 # HOST_UID and HOST_GID.
