@@ -469,6 +469,28 @@ class InstallerScriptTest extends IntegrationTestCase
 		}
 	}
 
+	/**
+	 * Settings which were never saved: 1.x blocked every request, so an
+	 * update from it keeps "Full Site"; from 2.0 on, the default ("Login
+	 * Only") applies.
+	 */
+	public function testABlockingModeNeverSavedKeepsWhatTheVersionDid()
+	{
+		$original = $this->getSettings();
+		try
+		{
+			$params = $this->update('1.5.2', array());
+			$this->assertSame('full', $params['blockMode'], '1.x blocked every request');
+			$params = $this->update(self::current2x(), array('blockNumber' => '9'));
+			$this->assertArrayNotHasKey('blockMode', $params, 'the default of 2.0');
+			$this->assertSame('loginonly', \Codeling\Library\Bfstop\Settings::Defaults['blockMode']);
+		}
+		finally
+		{
+			$this->setSettings($original);
+		}
+	}
+
 	public function testTheUpdateRemovesTheDelaysAndTellsWhoUsedThem()
 	{
 		// 2.0.0 delays no response (a held response holds a PHP worker)

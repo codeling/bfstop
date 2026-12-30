@@ -24,7 +24,9 @@
     save them) get the defaults of 2.0: block after 10 failed logins (1.x:
     15) within 7 days (1.x: 1 day), block permanently after 3 earlier
     blocks (1.x: never), answer blocked requests with 403 (1.x: 200),
-    delete failed logins after 4 weeks (1.x: never)
+    delete failed logins after 4 weeks (1.x: never). The blocking mode
+    stays "Full Site", as 1.x blocked; a new installation starts with
+    "Login Only"
   - On by default: the throttle for attacks on one account and the risk
     score (known address, common usernames, missing User-Agent), which
     lower or raise the number of failed logins allowed

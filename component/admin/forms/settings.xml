@@ -2,7 +2,7 @@
 <form addruleprefix="Codeling\Component\Bfstop\Administrator\Rule">
 	<fields name="params">
 		<fieldset name="basic">
-			<field name="blockMode" type="list" validate="options" default="full"
+			<field name="blockMode" type="list" validate="options" default="loginonly"
 				label="COM_BFSTOP_SETTINGS_BLOCK_MODE_LABEL"
 				description="COM_BFSTOP_SETTINGS_BLOCK_MODE_DESC">
 				<option value="off">COM_BFSTOP_SETTINGS_BLOCK_MODE_OFF</option>

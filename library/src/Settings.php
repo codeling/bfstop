@@ -92,7 +92,7 @@ final class Settings
 	 */
 	public const Defaults = array(
 		// basic
-		'blockMode' => 'full',
+		'blockMode' => 'loginonly',
 		'blockNumber' => 10,
 		'blockDuration' => 1440,
 		// notifications

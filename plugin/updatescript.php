@@ -403,7 +403,13 @@ class PlgsystembfstopInstallerScript extends InstallerScript implements Installe
 			}
 			// the maintenance ran then (never: it is due, but the task has a day for it)
 			self::seedMaintenanceState($db, $lastPurge > 0 ? $lastPurge : time());
-			if (is_array($params) && !array_key_exists('blockMode', $params))
+			// 1.x blocked every request of a blocked address: a site whose
+			// settings 1.x never saved keeps that ("Full Site"), rather than
+			// getting the default of 2.0 ("Login Only"). An update from 2.0 on
+			// leaves a missing blockMode to that default
+			if (is_array($params) && !array_key_exists('blockMode', $params) &&
+				($this->updatesFromBefore200('update') ||
+					array_key_exists('blockEnabled', $params) || array_key_exists('useHtaccess', $params)))
 			{
 				$newMode = 'full';
 				if (array_key_exists('blockEnabled', $params) && (string) $params['blockEnabled'] === '0')
