@@ -16,7 +16,6 @@ use PHPUnit\Runner\Extension\Extension;
 use PHPUnit\Runner\Extension\Facade;
 use PHPUnit\Runner\Extension\ParameterCollection;
 use PHPUnit\TextUI\Configuration\Configuration;
-use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
 
 /**
  * Adds to PHPUnit's coverage report what the processes started by the tests
@@ -102,8 +101,11 @@ class ChildCoverage implements Extension
 		}
 		if ($covered !== array())
 		{
-			CodeCoverage::instance()->codeCoverage()->append(
-				RawCodeCoverageData::fromXdebugWithoutPathCoverage($covered), 'child processes');
+			$report = CodeCoverage::instance()->codeCoverage();
+			// by the type append() asks for: PHPUnit's phar (CI uses it) has
+			// its own names for the classes of the libraries it bundles
+			$data = (new \ReflectionMethod($report, 'append'))->getParameters()[0]->getType()->getName();
+			$report->append($data::fromXdebugWithoutPathCoverage($covered), 'child processes');
 		}
 		array_map('unlink', glob($this->dir.'/ini/*'));
 		array_map('unlink', glob($this->dir.'/*.tmp'));
