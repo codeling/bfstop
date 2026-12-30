@@ -3,7 +3,7 @@
 # changes. For the checklist case h9.
 services:
   nginx:
-    image: docker.io/library/nginx:1.31.10-alpine
+    image: docker.io/library/nginx:1.31.11-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-bfstop-proxy}-nginx
     command: ["sh", "/rig-config/nginx-run.sh"]
     volumes:
